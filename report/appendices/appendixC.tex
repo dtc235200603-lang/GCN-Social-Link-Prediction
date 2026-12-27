@@ -1,0 +1,60 @@
+% ==============================================================================
+% PHỤ LỤC C: KẾT QUẢ THỰC NGHIỆM CHI TIẾT VÀ SIÊU THAM SỐ
+% ==============================================================================
+
+\chapter{KẾT QUẢ THỰC NGHIỆM CHI TIẾT VÀ SIÊU THAM SỐ}
+\label{app:hyperparams}
+
+\section{Bảng tổng hợp siêu tham số huấn luyện}
+
+\cref{tab:hyperparams} cung cấp toàn bộ cấu hình siêu tham số được cố định xuyên suốt các thực nghiệm đối chứng trên Cora và SNAP ego-Facebook nhằm bảo đảm tính công bằng và khả năng tái lập.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng thiết lập siêu tham số huấn luyện các mô hình GNN}
+\label{tab:hyperparams}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Siêu tham số} & \textbf{Giá trị thiết lập} & \textbf{Ý nghĩa / Vai trò} \\
+    \midrule
+    Bộ chia dữ liệu              & 70\% / 10\% / 20\% (\texttt{seed=42}) & Khóa cứng tệp \texttt{.pt}, tỷ lệ mẫu âm/dương 1:1, Leakage = 0 \\
+    Số chiều ẩn ($d$)            & $64$                                   & Kích thước không gian nhúng nút $\vect{z}_u \in \R^{64}$ \\
+    Hệ số Dropout                & $0.3$ (cục bộ: $0.2$)                  & Ngăn quá khớp và tránh lệ thuộc vào đặc trưng CN/AA \\
+    Dải trọng số cạnh thích nghi & $(0.5, 1.5)$                           & Điều tiết cường độ cạnh đối xứng $w_{uv} = w_{vu}$ \\
+    Hàm mất mát                  & \texttt{BCEWithLogitsLoss}             & Phân loại nhị phân cạnh dương và cạnh âm ổn định số học \\
+    Thuật toán tối ưu            & Adam ($\mathrm{lr} = 0.01$)            & Cập nhật trọng số với tốc độ hội tụ nhanh \\
+    Điều chuẩn $L_2$ (Weight Decay) & $5 \times 10^{-4}$                  & Kiểm soát độ lớn trọng số mạng nơ-ron đồ thị \\
+    Early Stopping               & \texttt{patience = 20} (Val AUC)       & Chọn checkpoint có Validation AUC cao nhất, tránh overfitting \\
+    Cấu hình GAT / GraphSAGE     & 4 heads $\times$ 16 / \texttt{L2 norm} & Đúng kiến trúc chuẩn theo công bố gốc \cite{hamilton2017inductive,velickovic2018graph} \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kết quả chi tiết 5 hạt giống ngẫu nhiên trên bộ dữ liệu Cora}
+
+\cref{tab:multiseed_detail} trình bày kết quả từng lượt chạy độc lập trên 5 hạt giống ngẫu nhiên (\texttt{seeds 42--46}, đọc từ \texttt{results/tables/multi\_seed\_cora\_detail.csv}), làm cơ sở cho bảng thống kê $\text{Mean} \pm \text{Std}$ trong \cref{chap:trienkhai}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả chi tiết từng hạt giống (seeds 42--46) của GCN Baseline và Improved GCN trên Cora}
+\label{tab:multiseed_detail}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c c c c c c c c}
+    \toprule
+    \textbf{Mô hình} & \textbf{Seed} & \textbf{Best Ep.} & \textbf{Val AUC} & \textbf{Test AUC} & \textbf{Test AP} & \textbf{Prec} & \textbf{Rec} & \textbf{Test F1} \\
+    \midrule
+    GCN Baseline & 42 & 23 & 0.8834 & 0.8773 & 0.8788 & 0.6564 & 0.9450 & 0.7747 \\
+    GCN Baseline & 43 & 24 & 0.8644 & 0.8756 & 0.8794 & 0.6627 & 0.9479 & 0.7800 \\
+    GCN Baseline & 44 & 19 & 0.8759 & 0.8811 & 0.8815 & 0.6521 & 0.9488 & 0.7730 \\
+    GCN Baseline & 45 & 23 & 0.8713 & 0.8756 & 0.8768 & 0.6673 & 0.9469 & 0.7829 \\
+    GCN Baseline & 46 & 23 & 0.8548 & 0.8708 & 0.8787 & 0.6524 & 0.9270 & 0.7659 \\
+    \midrule
+    Improved GCN & 42 & 12 & 0.8951 & 0.9149 & 0.9156 & 0.8793 & 0.7943 & 0.8347 \\
+    Improved GCN & 43 & 25 & 0.9054 & 0.9079 & 0.9076 & 0.8936 & 0.7403 & 0.8097 \\
+    Improved GCN & 44 & 15 & 0.9082 & 0.9095 & 0.9095 & 0.8794 & 0.7810 & 0.8273 \\
+    Improved GCN & 45 & 14 & 0.9041 & 0.9178 & 0.9172 & 0.8919 & 0.7583 & 0.8197 \\
+    Improved GCN & 46 & 16 & 0.8961 & 0.9045 & 0.9110 & 0.8857 & 0.7488 & 0.8115 \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

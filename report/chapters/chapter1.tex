@@ -1,0 +1,78 @@
+% ==============================================================================
+% CHƯƠNG 1: TỔNG QUAN VỀ ĐỀ TÀI
+% ==============================================================================
+
+\chapter{TỔNG QUAN VỀ ĐỀ TÀI}
+\label{chap:tongquan}
+
+\section{Bối cảnh và tính cấp thiết của đề tài}
+\label{sec:boicanh}
+
+Sự phát triển mạnh mẽ của các nền tảng mạng xã hội, mạng cộng tác học thuật và hệ thống thương mại điện tử đã tạo ra nguồn dữ liệu quan hệ có cấu trúc đồ thị vô cùng phong phú. Trong các hệ thống này, mỗi thực thể (người dùng, bài báo, sản phẩm) được biểu diễn bởi một đỉnh (\textit{node}) kèm theo tập thuộc tính hồ sơ, còn các mối quan hệ tương tác (kết bạn, theo dõi, trích dẫn) được biểu diễn bởi tập cạnh (\textit{edge}). Một trong những bài toán cốt lõi nhất của phân tích mạng xã hội là \textbf{dự đoán liên kết} (\textit{Link Prediction}): ước lượng xác suất tồn tại hoặc hình thành một cạnh mới giữa hai nút chưa kết nối dựa trên cấu trúc đồ thị đã quan sát và thuộc tính nút \cite{liben2007link}.
+
+Bài toán dự đoán liên kết mang lại giá trị ứng dụng trực tiếp trong nhiều tình huống thực tiễn như tính năng gợi ý kết bạn (\textit{``Những người bạn có thể biết''}), gợi ý trích dẫn bài báo liên quan, phát hiện mối quan hệ tiềm ẩn trong mạng cộng tác và hoàn thiện đồ thị tri thức bị khuyết thiếu dữ liệu. Tuy nhiên, dữ liệu mạng xã hội trong thực tế có đặc trưng rất thưa (\textit{sparsity}), phân bố bậc tuân theo quy luật lũy thừa (\textit{power-law}) với đa số người dùng có ít kết nối, đồng thời thông tin thuộc tính nút có thể bị thiếu cục bộ.
+
+Các phương pháp kinh điển dựa trên độ tương đồng cấu trúc cục bộ (\textit{Heuristic}) như Common Neighbors, Jaccard hay Adamic-Adar \cite{adamic2003friends} tuy đơn giản, không cần huấn luyện và hoạt động hiệu quả trên đồ thị dày, nhưng lại suy giảm mạnh trên đồ thị thưa hoặc ở nhóm nút ít kết nối (\textit{cold-start}) khi cặp nút chưa có bạn chung nào ($\mathrm{CN} = 0$). Ngược lại, sự ra đời của Mạng nơ-ron đồ thị (\textit{Graph Neural Networks} -- GNN) và đặc biệt là Mạng tích chập đồ thị (\textit{Graph Convolutional Network} -- GCN) \cite{kipf2017semi,kipf2016variational} đã cho phép học đồng thời biểu diễn cấu trúc đồ thị lẫn thuộc tính nút. Dù vậy, mô hình GCN truyền thống vẫn tồn tại những giới hạn đáng kể về cơ chế trọng số cạnh cố định, hiện tượng làm mịn quá mức (\textit{over-smoothing}) \cite{li2018deeper} và bộ giải mã tích vô hướng (\textit{Dot Product}) dễ phát sinh nhiều dự đoán dương tính giả (\textit{False Positive}). Do đó, việc nghiên cứu cải tiến mô hình GCN nhằm nâng cao độ chính xác và độ ổn định trong dự đoán liên kết mạng xã hội mang ý nghĩa cả về mặt khoa học lẫn thực tiễn.
+
+\section{Lý do chọn đề tài}
+\label{sec:lydo}
+
+Đề tài \textbf{``\reporttitle''} được lựa chọn dựa trên ba cơ sở chính:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Ý nghĩa khoa học:} Khảo sát có hệ thống điểm mạnh và hạn chế của GCN truyền thống trên bài toán dự đoán liên kết, từ đó đề xuất hướng cải tiến có cơ sở toán học rõ ràng, kiến trúc mô-đun hóa cho phép kiểm chứng định lượng từng thành phần thông qua thử nghiệm loại bỏ (\textit{Ablation Study}).
+    \item \textbf{Tính thực tiễn và khả năng đối chứng trên dữ liệu thật:} Đề tài tiến hành thực nghiệm trên hai bộ dữ liệu chuẩn công khai mang đặc tính cấu trúc đối lập -- mạng trích dẫn thưa \textbf{Cora} \cite{sen2008collective} và mạng xã hội người dùng thực tế dày \textbf{SNAP ego-Facebook} \cite{mcauley2012learning} -- đồng thời kiểm chứng khả năng tổng quát hóa trực tiếp trên mạng xã hội thực tế \textbf{Zachary's Karate Club (1977)} \cite{zachary1977information}.
+    \item \textbf{Tính ứng dụng hoàn chỉnh:} Bên cạnh nghiên cứu mô hình học sâu, đề tài đóng gói kết quả thành một ứng dụng web tương tác hoàn chỉnh (FastAPI + Cytoscape.js + Chart.js) giúp trực quan hóa đồ thị lân cận, đối chiếu trực diện mô hình cải tiến với mô hình cơ sở và hỗ trợ người dùng tải lên dữ liệu mạng xã hội bên ngoài để kiểm thử.
+\end{enumerate}
+
+\section{Mục tiêu nghiên cứu}
+\label{sec:muctieu}
+
+Bám sát đề cương đồ án tốt nghiệp đã được phê duyệt, đề tài hướng tới bốn mục tiêu kỹ thuật cụ thể:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Mục tiêu 1 (Dữ liệu và tiền xử lý chuẩn hóa):} Thu thập, khảo sát cấu trúc (số nút, số cạnh, mật độ, phân bố bậc, thành phần liên thông, hệ số phân cụm) và tiền xử lý chuẩn hóa hai bộ dữ liệu đồ thị chuẩn (Cora và SNAP ego-Facebook); thiết lập quy trình phân chia cạnh dương/cạnh âm (\textit{Train/Validation/Test}) đảm bảo tuyệt đối không xảy ra rò rỉ dữ liệu (\textit{Data Leakage = 0}).
+    \item \textbf{Mục tiêu 2 (Nghiên cứu và đề xuất kiến trúc Improved GCN):} Hệ thống hóa cơ sở lý thuyết về GNN, GCN và các bộ giải mã liên kết; đề xuất mô hình \textbf{Improved GCN} giữ nguyên lõi \texttt{GCNConv} nhưng cải tiến đồng thời ba khối mô-đun gồm trọng số cạnh thích nghi đối xứng, tổng hợp biểu diễn đa tầng (0/1/2-hop) và bộ giải mã phi tuyến Hadamard-MLP kết hợp đặc trưng cấu trúc cục bộ.
+    \item \textbf{Mục tiêu 3 (Thực nghiệm đối chứng toàn diện):} Huấn luyện, tinh chỉnh và so sánh định lượng mô hình đề xuất với ba phương pháp heuristic (Jaccard, Common Neighbors, Adamic-Adar) và ba mô hình GNN cơ sở (GCN Baseline, GraphSAGE, GAT) trên cùng điều kiện thực nghiệm thông qua các chỉ số AUC-ROC, Average Precision (AP), Precision@K, Recall@K, F1-score, ma trận nhầm lẫn, phân tích theo nhóm bậc nút, Ablation Study và kiểm chứng độ ổn định qua 5 hạt giống ngẫu nhiên.
+    \item \textbf{Mục tiêu 4 (Ứng dụng web minh họa):} Xây dựng ứng dụng web tích hợp các mô hình đã huấn luyện, cho phép khám phá đồ thị tương tác, gợi ý Top-K liên kết tiềm năng kèm xác suất dự đoán, kiểm tra cặp nút bất kỳ, tải lên mạng xã hội tùy chỉnh (.CSV/.TXT), hiển thị báo cáo thống kê thực nghiệm và tối ưu sẵn kiến trúc cho triển khai đám mây.
+\end{itemize}
+
+\section{Phát biểu bài toán, đối tượng và phạm vi nghiên cứu}
+\label{sec:phamvi}
+
+\subsection{Phát biểu hình thức bài toán dự đoán liên kết}
+Cho một đồ thị mạng xã hội vô hướng có thuộc tính $G = (V, E_{\text{obs}}, \mat{X})$, trong đó:
+\begin{itemize}[leftmargin=1.5cm]
+    \item $V = \{1, 2, \dots, N\}$ là tập hợp gồm $N = |V|$ đỉnh (người dùng hoặc thực thể);
+    \item $E_{\text{obs}} \subseteq V \times V$ là tập các cạnh hiện có đã quan sát được (không chứa khuyên tự nối $u = v$ và không trùng lặp);
+    \item $\mat{X} \in \R^{N \times F}$ là ma trận đặc trưng thuộc tính của các nút với $F$ chiều đặc trưng.
+\end{itemize}
+
+Gọi $U = \{ (u, v) \in V \times V \mid u < v,\; (u, v) \notin E_{\text{obs}} \}$ là tập tất cả các cặp nút chưa có liên kết trong đồ thị quan sát. Bài toán dự đoán liên kết yêu cầu xây dựng một hàm dự đoán tham số hóa $f_{\vect{\Theta}}: V \times V \to [0, 1]$ ước lượng xác suất hình thành liên kết $\hat{y}_{uv} = f_{\vect{\Theta}}(u, v \mid G)$ sao cho các liên kết thực sự tồn tại (bị ẩn trong tập kiểm thử $E_{\text{test}}^{+}$) nhận xác suất gần $1$, còn các cặp không liên kết ($E_{\text{test}}^{-}$) nhận xác suất gần $0$. Từ đó, với mỗi nút nguồn $u \in V$, hệ thống xếp hạng giảm dần theo $\hat{y}_{uv}$ để xuất danh sách \textbf{Top-K} kết nối tiềm năng đáng tin cậy nhất.
+
+\subsection{Đối tượng, giả thiết và phạm vi nghiên cứu}
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Đối tượng nghiên cứu:} Dữ liệu đồ thị mạng xã hội vô hướng có thuộc tính nút; họ mô hình mạng nơ-ron đồ thị (GCN, GraphSAGE, GAT) và kỹ thuật thiết kế bộ giải mã dự đoán liên kết.
+    \item \textbf{Giả thiết và ràng buộc kỹ thuật:} Đồ thị thực tế có tính thưa cao, phân bố bậc lệch mạnh theo quy luật lũy thừa và có thể tồn tại một số nút thiếu thuộc tính hồ sơ (ví dụ 8/4.039 nút trong bộ dữ liệu SNAP ego-Facebook). Chất lượng mô hình đòi hỏi cân bằng giữa khả năng tận dụng thông tin lân cận và kiểm soát hiện tượng làm mịn quá mức.
+    \item \textbf{Phạm vi nghiên cứu:} Tập trung vào bài toán dự đoán liên kết trên đồ thị tĩnh vô hướng (không xét đồ thị có trọng số cạnh ban đầu hoặc đồ thị động theo chuỗi thời gian). Toàn bộ thực nghiệm đánh giá trên bộ chia cố định khóa cứng \texttt{seed=42} (tỷ lệ 70\% Train / 10\% Validation / 20\% Test, tỷ lệ mẫu âm/dương 1:1) bằng PyTorch và PyTorch Geometric.
+\end{itemize}
+
+\section{Phương pháp nghiên cứu và tiêu chí đánh giá}
+\label{sec:phuongphap}
+
+Đề tài kết hợp giữa nghiên cứu lý thuyết nền tảng và phương pháp thực nghiệm định lượng có kiểm soát:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Nghiên cứu lý thuyết:} Phân tích cơ chế truyền thông điệp của GCN \cite{kipf2017semi}, hiện tượng over-smoothing \cite{li2018deeper}, kỹ thuật tổng hợp đa tầng \cite{xu2018representation} và vai trò của đặc trưng cấu trúc cục bộ trong dự đoán liên kết \cite{zhang2018link}.
+    \item \textbf{Thực nghiệm đối chứng chuẩn hóa:} Khóa cứng các tệp phân chia dữ liệu \texttt{.pt} dùng chung cho toàn bộ 7 phương pháp so sánh, kiểm tra tự động điều kiện không rò rỉ dữ liệu, sử dụng cơ chế dừng sớm (\textit{Early Stopping}) theo chỉ số Validation AUC và đánh giá hoàn toàn độc lập trên tập Test.
+    \item \textbf{Hệ tiêu chí đánh giá đa chiều:} Không dựa vào một chỉ số đơn lẻ mà đánh giá đồng thời bằng \textbf{AUC-ROC} (khả năng phân biệt tổng thể), \textbf{Average Precision -- AP} (chất lượng xếp hạng trên miền Precision-Recall), \textbf{Precision@K / Recall@K} (chất lượng danh sách Top-K gợi ý thực tế), \textbf{Accuracy, Precision, Recall, F1-score} và \textbf{Ma trận nhầm lẫn} tại ngưỡng phân loại $0.5$.
+\end{enumerate}
+
+\section{Cấu trúc của báo cáo}
+\label{sec:cautruc}
+
+Nội dung báo cáo được tổ chức thành 5 chương chính cùng 3 phụ lục kỹ thuật:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{\cref{chap:tongquan} -- Tổng quan về đề tài:} Trình bày bối cảnh, lý do chọn đề tài, mục tiêu, phát biểu hình thức bài toán, đối tượng, phạm vi và phương pháp đánh giá.
+    \item \textbf{\cref{chap:cossolythuyet} -- Cơ sở lý thuyết và kiến trúc Improved GCN:} Hệ thống hóa nền tảng đồ thị, các phương pháp heuristic, họ mô hình GNN (GCN, GraphSAGE, GAT), phân tích 3 hạn chế của GCN gốc và trình bày chi tiết công thức toán học của mô hình Improved GCN 3 khối đề xuất.
+    \item \textbf{\cref{chap:thietke} -- Phân tích dữ liệu và thiết kế hệ thống:} Phân tích đặc trưng cấu trúc dữ liệu Cora và SNAP ego-Facebook, quy trình chia dữ liệu chống rò rỉ, thiết kế kiến trúc ứng dụng web FastAPI -- Cytoscape.js và giải pháp tối ưu bộ nhớ sẵn sàng cho triển khai đám mây.
+    \item \textbf{\cref{chap:trienkhai} -- Triển khai và kết quả thực nghiệm:} Trình bày môi trường cài đặt, bảng kết quả đối chứng 7 phương pháp trên Cora và SNAP Facebook, Ablation Study, phân tích theo nhóm bậc nút, kiểm chứng ổn định 5 hạt giống, phân tích cơ chế nội tại mô hình và kết quả kiểm thử toàn diện ứng dụng web.
+    \item \textbf{\cref{chap:ketluan} -- Đánh giá và kết luận:} Tổng kết các đóng góp đạt được, phân tích thẳng thắn các hạn chế khách quan và đề xuất hướng phát triển tiếp theo.
+\end{itemize}

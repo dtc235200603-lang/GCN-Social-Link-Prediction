@@ -1,0 +1,30 @@
+# Môi trường ảo & Cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Biến môi trường & Database cục bộ (không đẩy lên GitHub)
+.env
+data/processed/*.db
+*.sqlite
+*.sqlite3
+
+# Dữ liệu thô tải về (dung lượng lớn, có thể tải lại từ SNAP / PyG)
+data/raw/Cora/
+data/raw/facebook/
+data/raw/*.tar.gz
+data/raw/*.gz
+
+# File đóng gói tạm
+facebook_results_bundle.zip
+report/*.zip
+deploy/hf_space_bundle/
+
+# File tạm IDE & hệ điều hành
+.vscode/
+.DS_Store
+Thumbs.db
+

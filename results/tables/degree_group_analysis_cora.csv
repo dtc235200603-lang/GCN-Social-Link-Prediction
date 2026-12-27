@@ -1,0 +1,22 @@
+degree_group,num_pairs,num_pos,num_neg,method,auc_roc,ap,f1
+Low degree (avg <= 2.5),897,340,557,Jaccard,0.6091,0.5123,
+Low degree (avg <= 2.5),897,340,557,Common Neighbors,0.6092,0.5106,
+Low degree (avg <= 2.5),897,340,557,Adamic-Adar,0.6096,0.5175,
+Low degree (avg <= 2.5),897,340,557,GraphSAGE,0.8364,0.7788,0.6645
+Low degree (avg <= 2.5),897,340,557,GCN Baseline,0.8277,0.7498,0.6547
+Low degree (avg <= 2.5),897,340,557,GAT,0.8647,0.8001,0.6767
+Low degree (avg <= 2.5),897,340,557,Improved GCN,0.8949,0.8490,0.7638
+Medium degree (2.5 < avg <= 5.0),730,335,395,Jaccard,0.7285,0.6999,
+Medium degree (2.5 < avg <= 5.0),730,335,395,Common Neighbors,0.7298,0.7021,
+Medium degree (2.5 < avg <= 5.0),730,335,395,Adamic-Adar,0.7315,0.7120,
+Medium degree (2.5 < avg <= 5.0),730,335,395,GraphSAGE,0.8998,0.8715,0.7614
+Medium degree (2.5 < avg <= 5.0),730,335,395,GCN Baseline,0.8820,0.8504,0.7716
+Medium degree (2.5 < avg <= 5.0),730,335,395,GAT,0.9109,0.8798,0.7838
+Medium degree (2.5 < avg <= 5.0),730,335,395,Improved GCN,0.9252,0.9079,0.8333
+High degree (avg > 5.0),483,380,103,Jaccard,0.7342,0.8866,
+High degree (avg > 5.0),483,380,103,Common Neighbors,0.7342,0.8866,
+High degree (avg > 5.0),483,380,103,Adamic-Adar,0.7342,0.8866,
+High degree (avg > 5.0),483,380,103,GraphSAGE,0.8989,0.9716,0.9061
+High degree (avg > 5.0),483,380,103,GCN Baseline,0.8964,0.9660,0.9223
+High degree (avg > 5.0),483,380,103,GAT,0.9214,0.9775,0.9233
+High degree (avg > 5.0),483,380,103,Improved GCN,0.9123,0.9747,0.8969

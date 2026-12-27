@@ -1,0 +1,2 @@
+method,dataset,split,params,best_epoch,stop_epoch,val_auc,val_ap,test_auc,test_ap,test_accuracy,test_precision,test_recall,test_f1
+GAT,Cora,test (seed=42),96192,11,31,0.8834,0.8822,0.8940,0.8884,0.7427,0.6709,0.9526,0.7873

@@ -1,0 +1,152 @@
+% ==============================================================================
+% CHƯƠNG 3: PHÂN TÍCH DỮ LIỆU VÀ THIẾT KẾ HỆ THỐNG
+% ==============================================================================
+
+\chapter{PHÂN TÍCH DỮ LIỆU VÀ THIẾT KẾ HỆ THỐNG}
+\label{chap:thietke}
+
+\section{Khảo sát và phân tích đặc trưng dữ liệu đồ thị}
+\label{sec:phantich_dulieu}
+
+Để kiểm chứng toàn diện hiệu quả của mô hình đề xuất trong các điều kiện cấu trúc mạng khác nhau, đề tài lựa chọn hai bộ dữ liệu chuẩn quốc tế mang đặc tính đối lập làm tập thực nghiệm chính -- \textbf{Cora} \cite{sen2008collective} (mạng trích dẫn thưa) và \textbf{SNAP ego-Facebook} \cite{mcauley2012learning} (mạng xã hội người dùng thực tế dày) -- cùng bộ dữ liệu mạng xã hội kinh điển \textbf{Zachary's Karate Club (1977)} \cite{zachary1977information} để kiểm chứng khả năng huấn luyện trực tuyến trên dữ liệu tải lên ở ứng dụng web.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê đặc trưng cấu trúc của các bộ dữ liệu thực nghiệm}
+\label{tab:dataset_stats}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Đặc trưng cấu trúc} & \textbf{Cora} \cite{sen2008collective} & \textbf{SNAP ego-Facebook} \cite{mcauley2012learning} & \textbf{Karate Club} \cite{zachary1977information} \\
+    \midrule
+    Loại mạng lưới              & Trích dẫn học thuật (thưa) & Bạn bè Facebook thực tế (dày) & Câu lạc bộ thực tế (Tab 2) \\
+    Số đỉnh ($|V|$)             & $2.708$ bài báo            & $4.039$ người dùng            & $34$ thành viên \\
+    Số cạnh vô hướng ($|E|$)    & $5.278$ cạnh               & $88.234$ quan hệ bạn bè       & $78$ quan hệ bạn bè \\
+    Số chiều đặc trưng ($F$)    & $1.433$ từ vựng (7 chủ đề) & $1.406$ thuộc tính hồ sơ      & Trích xuất cấu trúc 16 chiều \\
+    Tỷ lệ nút có thuộc tính     & $2.708 / 2.708$ (100\%)    & $4.031 / 4.039$ (99.80\%)     & $34 / 34$ (tính từ $E_{\text{train}}$) \\
+    Bậc trung bình              & $3.8981$                   & $43.6910$                     & $4.5882$ \\
+    Bậc nhỏ nhất / lớn nhất     & $1$ / $168$                & $1$ / $1.045$                 & $1$ / $17$ \\
+    Mật độ đồ thị (Density)     & $0.00144$ (rất thưa)       & $0.01082$ (dày hơn $\approx 7.5\times$) & $0.13904$ \\
+    Thành phần liên thông       & $78$ TPLT                  & $1$ TPLT (100\% liên thông)   & $1$ TPLT \\
+    Hệ số phân cụm trung bình   & $0.24067$                  & $0.60555$                     & $0.57064$ \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+Từ số liệu trong \cref{tab:dataset_stats}, có thể rút ra những nhận xét cấu trúc then chốt định hướng cho việc thiết kế mô hình:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Sự tương phản về mật độ và độ phân cụm:} Cora là mạng trích dẫn rất thưa (bậc trung bình chỉ $3.8981$, mật độ $0.00144$, bị tách thành $78$ thành phần liên thông). Trên tập kiểm thử Cora, có tới \textbf{60.85\%} số cặp cạnh dương thật có số bạn chung $\mathrm{CN} = 0$, khiến các phương pháp heuristic gặp giới hạn lớn. Ngược lại, SNAP ego-Facebook là mạng xã hội bạn bè thực tế rất dày (bậc trung bình $43.6910$, mật độ cao gấp $\approx 7.5$ lần Cora, hệ số phân cụm đạt $0.60555$ và $100\%$ liên thông), nơi cấu trúc tam giác bạn bè đóng vai trò mạnh mẽ.
+    \item \textbf{Phân bố bậc tuân theo quy luật lũy thừa (Power-law):} \cref{fig:degree_dist} minh họa phân bố bậc nút trên trục log-log của hai bộ dữ liệu chính. Cả Cora và SNAP ego-Facebook đều có đuôi dài đặc trưng của mạng xã hội thực tế: phần lớn nút có bậc thấp (ít kết nối) trong khi tồn tại một số ít nút trung tâm (\textit{hub}) có bậc lên tới $168$ (Cora) và $1.045$ (Facebook). Đặc điểm này lý giải vì sao cần áp dụng chuẩn hóa \texttt{LayerNorm} và cơ chế tổng hợp đa tầng để mô hình hoạt động ổn định trên cả nút ít liên kết lẫn nút trung tâm.
+    \item \textbf{Khuyết thiếu thuộc tính cục bộ:} Trên SNAP ego-Facebook, khi ghép hồ sơ thuộc tính ẩn danh từ 10 ego-network gốc (\texttt{facebook.tar.gz}), có $4.031/4.039$ người dùng có thuộc tính khác không và $8$ người dùng có véc-tơ đặc trưng bằng $0$. Điều này đòi hỏi mô hình phải kết hợp linh hoạt giữa thông tin cấu trúc và thuộc tính nút, đồng thời hàm tính Cosine Similarity trong ứng dụng phải xử lý an toàn trường hợp thiếu hồ sơ.
+\end{itemize}
+
+\insertfigure[width=0.95\linewidth]{figures/results/10_degree_distribution_cora_vs_facebook.png}{Phân bố bậc nút trên thang đo log-log (Power-law) của bộ dữ liệu Cora và SNAP ego-Facebook}{fig:degree_dist}
+
+\section{Quy trình tiền xử lý và phân chia dữ liệu chống rò rỉ}
+\label{sec:chong_rori}
+
+Một sai sót phổ biến trong bài toán dự đoán liên kết là để cạnh dương của tập kiểm định hoặc tập kiểm thử lọt vào đồ thị truyền thông điệp đầu vào (\textit{Data Leakage}), hoặc chia lại dữ liệu ngẫu nhiên ở mỗi lần chạy khiến các mô hình không được so sánh công bằng trên cùng tập kiểm thử. Để triệt tiêu hoàn toàn hai rủi ro này, đề tài thiết lập quy trình chuẩn hóa 4 bước:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Làm sạch đồ thị vô hướng:} Loại bỏ toàn bộ khuyên tự nối ($u = v$), chuẩn hóa cạnh vô hướng duy nhất $(\min(u,v), \max(u,v))$ và kiểm tra tính hợp lệ của ma trận đặc trưng $\mat{X}$ (không chứa giá trị \texttt{NaN}/\texttt{Inf}).
+    \item \textbf{Phân chia cạnh chuẩn theo tỷ lệ 70/10/20:} Áp dụng \texttt{RandomLinkSplit} của PyTorch Geometric với \texttt{is\_undirected=True}, \texttt{neg\_sampling\_ratio=1.0} (cân bằng 1:1 giữa cạnh dương và cạnh âm), cố định đồng bộ các hạt giống ngẫu nhiên (\texttt{random}, \texttt{numpy}, \texttt{torch} đều bằng \texttt{42}).
+    \item \textbf{Kiểm tra tự động chống rò rỉ dữ liệu:} Xây dựng hàm \texttt{check\_no\_leakage} xác minh giao giữa tập cạnh dương Train, Validation và Test bằng $0$, đồng thời không có bất kỳ cạnh dương nào của tập Validation nằm trong \texttt{val.edge\_index} và không có cạnh dương nào của tập Test nằm trong \texttt{test.edge\_index}.
+    \item \textbf{Khóa cứng tệp phân chia thuần tensor:} Toàn bộ bộ chia được lưu dưới dạng thuần tensor PyTorch (tải an toàn bằng \texttt{weights\_only=True}) tại \texttt{data/splits/cora\_split\_seed42.pt} và \texttt{data/splits/facebook\_split\_seed42.pt} để bảo đảm đồng nhất tuyệt đối giữa môi trường huấn luyện GPU (Google Colab) và môi trường kiểm chứng/triển khai CPU (Windows). Quy mô chi tiết từng tập con được tổng hợp trong \cref{tab:split_summary}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Quy mô chi tiết bộ chia khóa cứng chống Data Leakage (\texttt{seed=42}, tỷ lệ 70/10/20)}
+\label{tab:split_summary}
+\begin{tabularx}{\textwidth}{l c c c c}
+    \toprule
+    \textbf{Tập dữ liệu con} & \textbf{Cora (Cạnh đầu vào)} & \textbf{Cora (Cặp đánh giá)} & \textbf{Facebook (Cạnh đầu vào)} & \textbf{Facebook (Cặp đánh giá)} \\
+    \midrule
+    Huấn luyện (Train -- 70\%)   & $7.392$ cạnh có hướng  & $7.392$ ($3.696+$ / $3.696-$)  & $123.528$ cạnh có hướng & $123.528$ ($61.764+$ / $61.764-$) \\
+    Kiểm định (Val -- 10\%)      & $7.392$ cạnh có hướng  & $1.054$ ($527+$ / $527-$)      & $123.528$ cạnh có hướng & $17.646$ ($8.823+$ / $8.823-$) \\
+    Kiểm thử (Test -- 20\%)      & $8.446$ cạnh có hướng  & $2.110$ ($1.055+$ / $1.055-$)  & $141.176$ cạnh có hướng & $35.292$ ($17.646+$ / $17.646-$) \\
+    Kiểm tra Data Leakage        & \multicolumn{2}{c}{\textbf{0 cạnh rò rỉ}} & \multicolumn{2}{c}{\textbf{0 cạnh rò rỉ}} \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Phân tích yêu cầu và kiến trúc hệ thống ứng dụng web}
+\label{sec:kientruc_hethong}
+
+\subsection{Yêu cầu chức năng và phi chức năng}
+Ứng dụng web minh họa (\textit{GCN Social Link Prediction -- Demo \& Research Studio}) được thiết kế đáp ứng chuẩn PI 4.1 và PI 4.2 của đề cương:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Yêu cầu chức năng:} (1) Khám phá đồ thị tương tác và gợi ý Top-K liên kết tiềm năng trên Cora và SNAP Facebook với đối chiếu song song GCN Baseline vs Improved GCN; (2) Kiểm tra xác suất và giải thích chi tiết cho một cặp nút bất kỳ $(u, v)$; (3) Cho phép tải lên mạng xã hội tùy chỉnh định dạng \texttt{.csv}/\texttt{.txt} (tự động lọc khuyên tự nối, cạnh trùng, dữ liệu lỗi), hỗ trợ phân tích cấu trúc nhanh và huấn luyện đối chứng trực tiếp hai mô hình GCN Baseline vs Improved GCN ngay trên tệp mới; (4) Hiển thị báo cáo thực nghiệm động, thư viện 11 biểu đồ 300 DPI, xuất danh sách dự đoán ra tệp \texttt{.csv} và lưu nhật ký truy vấn vào cơ sở dữ liệu.
+    \item \textbf{Yêu cầu phi chức năng:} Thời gian suy luận trực tuyến dưới $500\text{ ms}$ trên CPU; kết quả hiển thị trên giao diện khớp 100\% với số liệu thực nghiệm nghiên cứu; giao diện đáp ứng đa thiết bị (\textit{Responsive}) và kiến trúc sẵn sàng triển khai trên môi trường đám mây giới hạn RAM.
+\end{itemize}
+
+\subsection{Kiến trúc tổng thể và thiết kế mô-đun phần mềm}
+Hệ thống được tổ chức theo kiến trúc phân lớp tách bạch giữa tầng nghiên cứu huấn luyện (\texttt{src/}) và tầng dịch vụ ứng dụng (\texttt{web/}), được minh họa trong \cref{fig:system_arch}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.65cm and 0.9cm,
+    box/.style={rectangle, rounded corners=4pt, draw=academicblue, thick, fill=codebg, text width=3.5cm, align=center, minimum height=1.1cm, font=\small},
+    widebox/.style={rectangle, rounded corners=4pt, draw=academicblue, thick, fill=codebg, text width=11.8cm, align=center, minimum height=0.95cm, font=\small},
+    arrow/.style={->, thick, >=stealth, draw=academicblue}
+]
+    \node[widebox] (data) {\textbf{Tầng Dữ liệu \& Thực nghiệm Offline (\texttt{data/}, \texttt{src/}, \texttt{models/})}\\
+    Bộ chia khóa cứng (\texttt{seed=42}, Leakage = 0) $\rightarrow$ 8 Checkpoint GNN $\rightarrow$ Gói suy luận nhẹ (\texttt{web\_bundle\_*.pt})};
+
+    \node[box, below left=0.8cm and -1.8cm of data] (mm) {\textbf{ModelManager}\\
+    LRU Cache + Lite Decoder\\
+    (Full / Low-Memory Mode)};
+
+    \node[box, below=0.8cm of data] (inf) {\textbf{Inference \& Custom}\\
+    Suy luận Top-K, Pair $(u,v)$\\
+    Huấn luyện Chế độ 2 (Lazy PyG)};
+
+    \node[box, below right=0.8cm and -1.8cm of data] (store) {\textbf{Report \& Storage}\\
+    Đọc CSV/11 biểu đồ thật\\
+    SQLite / PostgreSQL Cloud};
+
+    \node[widebox, below=0.85cm of inf] (api) {\textbf{FastAPI REST Backend (\texttt{web/app.py})}\\
+    \texttt{/api/predict/node} $\cdot$ \texttt{/api/predict/pair} $\cdot$ \texttt{/api/custom/*} $\cdot$ \texttt{/api/reports} $\cdot$ \texttt{/api/history}};
+
+    \node[widebox, below=0.75cm of api] (ui) {\textbf{Giao diện Web 4 Tab Responsive (HTML5 / CSS3 / Cytoscape.js / Chart.js)}\\
+    Tab 1: Khám phá \& Đối chiếu $\cdot$ Tab 2: Tải mạng CSV $\cdot$ Tab 3: Báo cáo 11 biểu đồ $\cdot$ Tab 4: Kiến trúc};
+
+    \draw[arrow] (data.south) -- (mm.north);
+    \draw[arrow] (data.south) -- (inf.north);
+    \draw[arrow] (data.south) -- (store.north);
+    \draw[arrow] (mm.south) -- (api.north -| mm.south);
+    \draw[arrow] (inf.south) -- (api.north);
+    \draw[arrow] (store.south) -- (api.north -| store.south);
+    \draw[arrow] (api.south) -- (ui.north);
+\end{tikzpicture}
+\caption{Kiến trúc tổng thể hệ thống nghiên cứu và ứng dụng web GCN Social Link Prediction}
+\label{fig:system_arch}
+\end{figure}
+
+Nhằm tối ưu hiệu năng khi vận hành thực tế và sẵn sàng triển khai trên hạ tầng đám mây (như Render hoặc Hugging Face Spaces kết hợp cơ sở dữ liệu PostgreSQL trên Clever Cloud), hệ thống tích hợp bốn giải pháp kỹ thuật quan trọng:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Đóng gói bộ suy luận siêu nhẹ (\texttt{export\_web\_artifacts.py}):} Trích xuất sẵn véc-tơ nhúng $\mat{Z}_{\text{base}}$, $\mat{Z}_{\text{imp}}$, trọng số bộ giải mã MLP, trọng số đa tầng $(\alpha_0, \alpha_1, \alpha_2)$ và ma trận thuộc tính chuẩn hóa dạng thưa CSR. Dung lượng lưu trữ cho Cora giảm từ $16.21\text{ MB}$ xuống \textbf{$1.91\text{ MB}$ (giảm 88.2\%)}, cho SNAP Facebook giảm từ $31.77\text{ MB}$ xuống \textbf{$4.74\text{ MB}$ (giảm 85.1\%)}, với sai lệch AUC-ROC kiểm chứng bằng \textbf{$0.0000$}.
+    \item \textbf{Nạp lười thư viện (Lazy-import) và quản lý bộ nhớ đệm LRU:} Trong chế độ \texttt{LOW\_MEMORY\_MODE=1}, ứng dụng không nạp \texttt{torch\_geometric} khi khởi động mà chỉ nạp khi người dùng kích hoạt huấn luyện Chế độ 2 ở Tab 2; kết hợp bộ đệm LRU (\texttt{MAX\_CACHED\_DATASETS}) tự giải phóng RAM khi chuyển bộ dữ liệu.
+    \item \textbf{Tách tầng lưu trữ lịch sử truy vấn (\texttt{StorageService}):} Tự động sử dụng SQLite cục bộ khi chạy trên Localhost và chuyển sang PostgreSQL đám mây ngay khi cấu hình biến môi trường \texttt{DATABASE\_URL} mà không cần chỉnh sửa mã nguồn.
+    \item \textbf{Trực quan hóa đồ thị thông minh:} Hỗ trợ 3 kiểu bố cục trên Cytoscape.js (\textit{Vòng đồng tâm}, \textit{3 cột gọn gàng}, \textit{Tự bung Force}), chỉ hiển thị nhãn xác suất khi làm sáng cặp liên kết và làm nổi bật các nút bạn chung cầu nối để tránh chồng lấn nhãn trên đồ thị dày.
+\end{enumerate}
+
+Danh mục đầy đủ các giao diện REST API của máy chủ FastAPI được tổng hợp tại \cref{tab:api_endpoints}.
+
+\begin{table}[htbp]
+\centering
+\caption{Danh mục các giao diện lập trình ứng dụng (REST API) chính của hệ thống}
+\label{tab:api_endpoints}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Phương thức} & \textbf{Đường dẫn Endpoint} & \textbf{Chức năng xử lý} \\
+    \midrule
+    \texttt{GET}  & \texttt{/api/health}, \texttt{/api/datasets} & Kiểm tra trạng thái máy chủ, chế độ bộ nhớ, CSDL và nạp metadata Cora / Facebook. \\
+    \texttt{GET}  & \texttt{/api/predict/node}                   & Suy luận Top-K gợi ý song song GCN Baseline vs Improved GCN, trích xuất đồ thị con và trọng số đa tầng. \\
+    \texttt{POST} & \texttt{/api/predict/pair}                   & Tính xác suất liên kết cho cặp nút $(u, v)$, thông tin CN/AA/Jaccard/Cosine và câu giải thích tự động. \\
+    \texttt{POST} & \texttt{/api/custom/upload}, \texttt{/sample} & Tiếp nhận, kiểm tra bảo mật và làm sạch tệp mạng xã hội \texttt{.csv}/\texttt{.txt} (kèm Karate Club 1977). \\
+    \texttt{POST} & \texttt{/api/custom/train}                   & Huấn luyện đối chứng trực tuyến GCN Baseline vs Improved GCN trên đồ thị tải lên (Leakage = 0). \\
+    \texttt{GET}  & \texttt{/api/custom/predict}                 & Dự đoán Top-K trên mạng tùy chỉnh theo Heuristic hoặc mô hình AI vừa huấn luyện. \\
+    \texttt{GET}  & \texttt{/api/reports}, \texttt{/api/history} & Trả bảng số liệu thực nghiệm CSV thật, 11 biểu đồ 300 DPI và nhật ký truy vấn từ CSDL. \\
+    \bottomrule
+\end{tabularx}
+\end{table}

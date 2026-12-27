@@ -1,0 +1,239 @@
+% ==============================================================================
+% CHƯƠNG 4: TRIỂN KHAI VÀ KẾT QUẢ THỰC NGHIỆM
+% ==============================================================================
+
+\chapter{TRIỂN KHAI VÀ KẾT QUẢ THỰC NGHIỆM}
+\label{chap:trienkhai}
+
+\section{Môi trường thực nghiệm và thiết lập huấn luyện}
+\label{sec:moitruong}
+
+Toàn bộ quá trình tiền xử lý, huấn luyện, kiểm chứng mô hình và triển khai ứng dụng web được thực hiện trên hai môi trường đồng bộ hóa chặt chẽ thông qua các tệp bộ chia khóa cứng (\texttt{seed=42}):
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Môi trường phát triển và kiểm chứng cục bộ:} Windows 10 64-bit, RAM 12 GB, CPU-only, Python 3.14.6, PyTorch 2.12.1+cpu, PyTorch Geometric 2.8.1, FastAPI 0.168.3, Uvicorn 0.58.0. Môi trường này thực hiện huấn luyện toàn bộ mô hình trên Cora, Ablation Study, kiểm chứng ổn định 5 hạt giống, phân tích bậc nút, xuất 11 biểu đồ và kiểm thử ứng dụng web.
+    \item \textbf{Môi trường tăng tốc GPU:} Google Colab trang bị GPU NVIDIA T4 (16 GB VRAM), phục vụ huấn luyện 4 mô hình GNN trên đồ thị dày SNAP ego-Facebook ($88.234$ cạnh vô hướng). Toàn bộ checkpoint sau huấn luyện được tải về và xác minh khớp 100\% kết quả trên môi trường Windows CPU (\texttt{weights\_only=True}).
+\end{itemize}
+
+Cấu hình siêu tham số chung cho các mô hình GNN: kích thước không gian ẩn $d = 64$, hệ số \texttt{Dropout} $= 0.3$ (riêng \texttt{struct\_dropout} $= 0.2$ trên đặc trưng cục bộ), tối ưu bằng Adam ($\mathrm{lr} = 0.01$, \texttt{weight\_decay} $= 5 \times 10^{-4}$), dừng sớm theo Validation AUC với $\text{patience} = 20$ epoch. Riêng GraphSAGE áp dụng chuẩn hóa $L_2$ (\texttt{normalize=True}) theo khuyến nghị gốc \cite{hamilton2017inductive}; GAT sử dụng 4 đầu chú ý $\times 16$ chiều ở tầng 1 nối sang 64 chiều ở tầng 2 \cite{velickovic2018graph}.
+
+\section{Cài đặt kiến trúc Improved GCN}
+\label{sec:caidat_moho}
+
+Kiến trúc \textbf{Improved GCN} được cài đặt theo dạng mô-đun hóa trong tệp \texttt{src/models/improved\_gcn.py} bằng PyTorch và PyTorch Geometric. \cref{lst:improved_gcn} minh họa lõi lan truyền xuôi của bộ mã hóa gồm Khối 1 (trọng số cạnh thích nghi đối xứng) và Khối 2 (tổng hợp biểu diễn đa tầng 0/1/2-hop).
+
+\begin{lstlisting}[language=Python, caption={Lõi lan truyền xuôi của bộ mã hóa Improved GCN (Khối 1 và Khối 2)}, label={lst:improved_gcn}]
+def forward(self, x, edge_index):
+    # Tang 0 (0-hop): chieu thuoc tinh goc va chuan hoa LayerNorm
+    h0 = F.dropout(x, p=self.dropout, training=self.training)
+    h0 = self.norm0(F.relu(self.input_proj(h0)))
+
+    # Khoi 1: Trong so canh thich nghi doi xung w_uv in (0.5, 1.5)
+    w1 = self.edge_weight1(h0, edge_index) if self.use_adaptive_weight else None
+    h1 = self.norm1(F.relu(self.conv1(h0, edge_index, edge_weight=w1)))
+
+    h1_d = F.dropout(h1, p=self.dropout, training=self.training)
+    w2 = self.edge_weight2(h1_d, edge_index) if self.use_adaptive_weight else None
+    h2 = self.norm2(self.conv2(h1_d, edge_index, edge_weight=w2))
+
+    # Khoi 2: Tong hop da tang 0-hop / 1-hop / 2-hop hoc duoc
+    if self.use_multilayer:
+        alpha = torch.softmax(self.layer_logits, dim=0)
+        return alpha[0] * h0 + alpha[1] * h1 + alpha[2] * h2
+    return h2
+\end{lstlisting}
+
+Nhờ thiết kế các cờ điều khiển mô-đun (\texttt{use\_adaptive\_weight}, \texttt{use\_multilayer}, \texttt{use\_mlp\_decoder}, \texttt{use\_local\_struct}) trong \cref{lst:improved_gcn}, toàn bộ thí nghiệm Ablation Study được tiến hành trên cùng mã nguồn và cùng bộ chia dữ liệu mà không phát sinh sai lệch cài đặt.
+
+\section{Kết quả thực nghiệm trên bộ dữ liệu Cora}
+\label{sec:ketqua_cora}
+
+\cref{tab:cora_results} tổng hợp đầy đủ kết quả đối chứng của 7 phương pháp trên tập kiểm thử độc lập Cora ($2.110$ cặp: $1.055$ cạnh dương và $1.055$ cạnh âm).
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng đối chứng hiệu năng 7 phương pháp trên tập kiểm thử độc lập Cora ($2.110$ cặp)}
+\label{tab:cora_results}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l r c c c c c c c c}
+    \toprule
+    \textbf{Phương pháp} & \textbf{Tham số} & \textbf{AUC} & \textbf{AP} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{P@500} & \textbf{R@500} \\
+    \midrule
+    Jaccard          & 0       & 0.6905 & 0.6852 & ---    & ---    & ---    & ---    & 0.8846 & 0.4192 \\
+    Common Neighbors & 0       & 0.6916 & 0.6897 & ---    & ---    & ---    & ---    & 0.8846 & 0.4192 \\
+    Adamic-Adar      & 0       & 0.6924 & 0.6944 & ---    & ---    & ---    & ---    & 0.8846 & 0.4192 \\
+    \midrule
+    GraphSAGE (L2)   & 191.744 & 0.8767 & 0.8791 & 0.7185 & 0.6506 & 0.9441 & 0.7703 & 0.9320 & 0.4417 \\
+    GCN Baseline     &  95.936 & 0.8773 & 0.8788 & 0.7251 & 0.6564 & 0.9450 & 0.7747 & 0.9160 & 0.4341 \\
+    GAT (4 heads)    &  96.192 & 0.8940 & 0.8884 & 0.7427 & 0.6709 & \textbf{0.9526} & 0.7873 & 0.9340 & 0.4427 \\
+    \textbf{Improved GCN} & 117.382 & \textbf{0.9150} & \textbf{0.9156} & \textbf{0.8427} & \textbf{0.8793} & 0.7943 & \textbf{0.8347} & \textbf{0.9660} & \textbf{0.4578} \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Số liệu tại \cref{tab:cora_results} cùng các đường cong ROC (\cref{fig:cora_roc}), đường cong Precision-Recall (\cref{fig:cora_pr}), ma trận nhầm lẫn (\cref{fig:cora_cm}) và biểu đồ tổng hợp (\cref{fig:cora_bar}) khẳng định những cải thiện rất rõ rệt của mô hình đề xuất trên đồ thị thưa:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Vượt trội toàn diện so với 6 phương pháp đối chứng:} Improved GCN đạt \textbf{AUC-ROC = 0.9150} và \textbf{AP = 0.9156}, vượt \textbf{+22.26\% AUC} so với heuristic mạnh nhất (Adamic-Adar: $0.6924$), vượt \textbf{+3.77\% AUC} so với GCN Baseline ($0.8773$) và vượt \textbf{+2.10\% AUC} so với GAT ($0.8940$), trong khi chỉ tăng nhẹ số tham số lên $117.382$ (ít hơn đáng kể so với $191.744$ tham số của GraphSAGE).
+    \item \textbf{Chất lượng xếp hạng Top-K vượt trội:} Tại $K = 500$, Improved GCN đạt \textbf{Precision@500 = 0.9660} và \textbf{Recall@500 = 0.4578}, cao nhất trong cả 7 phương pháp (so với $0.9160$ của GCN Baseline và $0.9340$ của GAT).
+    \item \textbf{Giảm 78.0\% dự đoán dương tính giả (FP):} Như thể hiện trong ma trận nhầm lẫn tại \cref{fig:cora_cm}, các GNN dùng bộ giải mã Dot Product đều mắc lượng lỗi dương tính giả rất cao (GCN Baseline: $\mathrm{FP} = 522$; GAT: $\mathrm{FP} = 493$). Improved GCN giảm mạnh số ca FP xuống chỉ còn \textbf{115} ($\mathrm{TN} = 940$, $\mathrm{TP} = 838$, $\mathrm{FN} = 217$), kéo Accuracy tăng \textbf{+11.76\%} ($0.7251 \to 0.8427$), Precision tăng \textbf{+22.29\%} ($0.6564 \to 0.8793$) và F1-score tăng \textbf{+6.00\%} ($0.7747 \to 0.8347$).
+\end{itemize}
+
+\insertfigure[width=0.84\linewidth]{figures/results/01_roc_curve_comparison.png}{Đường cong ROC so sánh 7 phương pháp trên tập kiểm thử Cora}{fig:cora_roc}
+
+\insertfigure[width=0.84\linewidth]{figures/results/02_pr_curve_comparison.png}{Đường cong Precision-Recall so sánh 7 phương pháp trên tập kiểm thử Cora}{fig:cora_pr}
+
+\insertfigure[width=0.95\linewidth]{figures/results/03_confusion_matrix_comparison.png}{Ma trận nhầm lẫn tại ngưỡng 0.5 giữa GCN Baseline, GAT và Improved GCN trên Cora}{fig:cora_cm}
+
+\insertfigure[width=0.92\linewidth]{figures/results/04_model_comparison_bar.png}{Biểu đồ cột tổng hợp các chỉ số đánh giá chính của 7 phương pháp trên Cora}{fig:cora_bar}
+
+\section{Ablation Study, phân tích theo bậc nút và độ ổn định mô hình}
+\label{sec:ablation_degree_seed}
+
+\subsection{Thử nghiệm loại bỏ thành phần (Ablation Study)}
+Để xác minh từng khối cải tiến trong Improved GCN đều đóng góp thực chất chứ không mang tính dư thừa, đề tài tiến hành tắt độc lập từng thành phần trên cùng bộ chia Cora (\texttt{seed=42}). Kết quả định lượng được trình bày tại \cref{tab:ablation_cora} và trực quan hóa ở \cref{fig:ablation_cora}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả thử nghiệm loại bỏ thành phần (Ablation Study) của Improved GCN trên Cora}
+\label{tab:ablation_cora}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l r c c c c c}
+    \toprule
+    \textbf{Biến thể mô hình} & \textbf{Tham số} & \textbf{Test AUC} & \textbf{Test AP} & \textbf{Test F1} & \textbf{$\Delta$ AUC} & \textbf{$\Delta$ F1} \\
+    \midrule
+    \textbf{Improved GCN (Full 3 khối)}   & 117.382 & \textbf{0.9150} & \textbf{0.9156} & \textbf{0.8347} & $+0.0000$ & $+0.0000$ \\
+    w/o Adaptive Edge Weight (tắt Khối 1) & 109.060 & 0.9115 & 0.9098 & 0.8166 & $-0.0035$ & $-0.0181$ \\
+    w/o Multi-Layer Agg (tắt Khối 2)      & 117.379 & 0.9096 & 0.9136 & 0.8154 & $-0.0054$ & $-0.0193$ \\
+    w/o Local Struct CN/AA (tắt CN/AA)    & 117.254 & 0.9038 & 0.9033 & 0.7973 & $-0.0112$ & $-0.0373$ \\
+    w/o Hadamard-MLP (dùng Dot Product)   & 108.808 & 0.8005 & 0.7991 & 0.7083 & $-0.1145$ & $-0.1264$ \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\cref{tab:ablation_cora} cho thấy một kết quả khoa học hết sức rõ ràng:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Bộ giải mã phi tuyến Hadamard-MLP là đóng góp lớn nhất:} Khi thay Hadamard-MLP về Dot Product, hiệu năng sụt giảm nghiêm trọng ($\Delta\text{AUC} = -0.1145$, $\Delta\text{F1} = -0.1264$), chứng tỏ biểu diễn có chuẩn hóa \texttt{LayerNorm} cần bộ giải mã phi tuyến trên tương tác $[\vect{z}_u \odot \vect{z}_v,\, |\vect{z}_u - \vect{z}_v|]$ mới tách biệt tốt cạnh dương và cạnh âm.
+    \item \textbf{Khối 1 và Khối 2 cải thiện rõ rệt cả khả năng xếp hạng lẫn F1:} Bỏ trọng số cạnh thích nghi làm F1 giảm $-0.0181$ và AP giảm $-0.0058$; bỏ tổng hợp đa tầng làm AUC giảm $-0.0054$ và F1 giảm $-0.0193$.
+    \item \textbf{Chứng minh không phụ thuộc heuristic:} Ngay cả khi tắt hoàn toàn đặc trưng cấu trúc cục bộ CN/AA (\textit{w/o Local Struct}), mô hình vẫn đạt \textbf{AUC = 0.9038, AP = 0.9033, F1 = 0.7973} -- tiếp tục vượt cao hơn cả GAT ($0.8940 / 0.8884 / 0.7873$) và GCN Baseline ($0.8773 / 0.8788 / 0.7747$). Khi kết hợp cả ba khối hoàn chỉnh, mọi chỉ số đều đạt đỉnh cao nhất.
+\end{enumerate}
+
+\insertfigure[width=0.92\linewidth]{figures/results/05_ablation_study.png}{So sánh định lượng các biến thể trong thử nghiệm Ablation Study trên Cora}{fig:ablation_cora}
+
+\subsection{Phân tích hiệu năng theo nhóm bậc nút và đánh đổi (Error Analysis)}
+Các cặp kiểm thử trên Cora được chia thành 3 nhóm theo bậc trung bình của cặp nút $\bar{d}_{uv} = (d_u + d_v)/2$: nhóm bậc thấp ($\bar{d} \le 2.5$, gồm $897$ cặp -- chiếm $42.5\%$ dữ liệu), nhóm bậc trung bình ($2.5 < \bar{d} \le 5.0$, $730$ cặp) và nhóm bậc cao ($\bar{d} > 5.0$, $483$ cặp). Kết quả chi tiết được tổng hợp tại \cref{tab:degree_groups} và minh họa ở \cref{fig:degree_groups}.
+
+\begin{table}[htbp]
+\centering
+\caption{Hiệu năng dự đoán liên kết theo ba nhóm bậc nút trên tập kiểm thử Cora}
+\label{tab:degree_groups}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c c c c c c}
+    \toprule
+    \textbf{Phương pháp} & \multicolumn{2}{c}{\textbf{Bậc thấp ($\bar{d} \le 2.5$, 897 cặp)}} & \multicolumn{2}{c}{\textbf{Trung bình ($2.5 < \bar{d} \le 5.0$, 730 cặp)}} & \multicolumn{2}{c}{\textbf{Bậc cao ($\bar{d} > 5.0$, 483 cặp)}} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+     & \textbf{AUC} & \textbf{F1} & \textbf{AUC} & \textbf{F1} & \textbf{AUC} & \textbf{F1} \\
+    \midrule
+    Adamic-Adar  & 0.6096 & ---    & 0.7315 & ---    & 0.7342 & ---    \\
+    GraphSAGE    & 0.8364 & 0.6645 & 0.8998 & 0.7614 & 0.8989 & 0.9061 \\
+    GCN Baseline & 0.8277 & 0.6547 & 0.8820 & 0.7716 & 0.8964 & 0.9223 \\
+    GAT (4 heads)& 0.8647 & 0.6767 & 0.9109 & 0.7838 & \textbf{0.9214} & \textbf{0.9233} \\
+    \textbf{Improved GCN} & \textbf{0.8949} & \textbf{0.7638} & \textbf{0.9252} & \textbf{0.8333} & 0.9123 & 0.8969 \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\cref{tab:degree_groups} cung cấp góc nhìn phản biện rất sâu sắc về ưu thế lẫn giới hạn của mô hình:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Thế mạnh nổi bật ở nút ít liên kết (Cold-start):} Ở nhóm bậc thấp ($\bar{d} \le 2.5$, nơi đa số cặp nút thiếu bạn chung), Improved GCN đạt \textbf{AUC = 0.8949, F1 = 0.7638}, bỏ xa Adamic-Adar ($0.6096$), GCN Baseline ($0.8277 / 0.6547$) và GAT ($0.8647 / 0.6767$). Nhóm bậc trung bình cũng ghi nhận vị trí dẫn đầu tuyệt đối ($0.9252 / 0.8333$).
+    \item \textbf{Phân tích giới hạn khách quan ở nhóm bậc rất cao:} Ở nhóm $\bar{d} > 5.0$, cơ chế chú ý đa đầu của GAT đạt kết quả nhỉnh hơn nhẹ ($\text{AUC } 0.9214 / \text{F1 } 0.9233$ so với $0.9123 / 0.8969$ của Improved GCN) do các nút trung tâm có lượng hàng xóm phong phú để 4 đầu chú ý phân bổ trọng số chuyên biệt. Đồng thời, trên toàn cục Cora, việc Improved GCN giảm mạnh 78.0\% FP đi kèm sự đánh đổi có kiểm soát ở chỉ số Recall ($0.9450 \to 0.7943$).
+\end{itemize}
+
+\insertfigure[width=0.92\linewidth]{figures/results/06_degree_group_analysis.png}{So sánh AUC-ROC và F1-score theo ba nhóm bậc nút trên tập kiểm thử Cora}{fig:degree_groups}
+
+\subsection{Kiểm chứng độ ổn định qua 5 hạt giống ngẫu nhiên và phân tích nội tại}
+Nhằm khẳng định ưu thế của Improved GCN mang tính ổn định thống kê chứ không phụ thuộc may rủi vào một lần khởi tạo trọng số, đề tài chạy độc lập 5 lượt huấn luyện với 5 hạt giống ngẫu nhiên (\texttt{seeds = 42, 43, 44, 45, 46}) trên cùng bộ chia Cora khóa cứng. \cref{tab:multiseed_cora} tổng hợp giá trị trung bình và độ lệch chuẩn ($\text{Mean} \pm \text{Std}$).
+
+\begin{table}[htbp]
+\centering
+\caption{Kiểm chứng độ ổn định thống kê qua 5 hạt giống ngẫu nhiên (seeds 42--46 trên Cora)}
+\label{tab:multiseed_cora}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l c c c c c}
+    \toprule
+    \textbf{Mô hình} & \textbf{Test AUC} & \textbf{Test AP} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Test F1} \\
+    \midrule
+    GCN Baseline (5 seeds) & $0.8761 \pm 0.0037$ & $0.8791 \pm 0.0017$ & $0.7266 \pm 0.0084$ & $0.6582 \pm 0.0067$ & $0.7753 \pm 0.0066$ \\
+    \textbf{Improved GCN (5 seeds)} & $\mathbf{0.9109 \pm 0.0054}$ & $\mathbf{0.9122 \pm 0.0041}$ & $\mathbf{0.8330 \pm 0.0072}$ & $\mathbf{0.8860 \pm 0.0067}$ & $\mathbf{0.8206 \pm 0.0105}$ \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Kết quả tại \cref{tab:multiseed_cora} cho thấy ở cả 5 lượt chạy, Improved GCN đều vượt xa GCN Baseline với độ lệch chuẩn rất nhỏ ($\sigma_{\text{AUC}} = 0.0054$), mức chênh lệch trung bình đạt \textbf{+3.48\% AUC} và \textbf{+22.78\% Precision}, khẳng định độ tin cậy thống kê cao.
+
+Bên cạnh đó, \cref{fig:internals_tsne} trực quan hóa trực tiếp các cơ chế nội tại đã học của Improved GCN: (a) không gian nhúng $\mat{Z}$ chiếu bằng t-SNE phân tách rành mạch 7 chủ đề khoa học của Cora; (b) phân phối trọng số cạnh thích nghi tầng 1 (trung bình $1.0377$) và tầng 2 (trung bình $0.8587$) biến thiên mượt trong dải $(0.5, 1.5)$ thay vì cố định; và (c) trọng số trộn đa tầng thực tế tự điều chỉnh giữa hai loại mạng -- trên Cora (thưa, giàu thuộc tính) mô hình giữ $\alpha_0 = 31.9\%, \alpha_1 = 33.9\%, \alpha_2 = 34.2\%$, còn trên SNAP Facebook (dày) mô hình tăng trọng số vùng lân cận lên $\alpha_1 = 34.6\%, \alpha_2 = 35.5\%$ và giảm $\alpha_0 = 29.9\%$.
+
+\insertfigure[width=0.96\linewidth]{figures/results/11_improved_gcn_internals_and_tsne.png}{Phân tích cơ chế nội tại của Improved GCN: không gian nhúng t-SNE, phân phối trọng số cạnh thích nghi và trọng số đa tầng}{fig:internals_tsne}
+
+\section{Kết quả mở rộng trên SNAP ego-Facebook và đối chiếu liên tập dữ liệu}
+\label{sec:ketqua_facebook}
+
+Để kiểm chứng khả năng tổng quát hóa trên mạng xã hội người dùng thực tế có mật độ dày, toàn bộ 7 phương pháp tiếp tục được đánh giá trên \textbf{SNAP ego-Facebook} ($4.039$ người dùng, $88.234$ cạnh vô hướng, $35.292$ cặp kiểm thử gồm $17.646$ cặp dương và $17.646$ cặp âm). Kết quả chi tiết được tổng hợp tại \cref{tab:facebook_results} và các \cref{fig:fb_comp,fig:fb_cm,fig:cora_vs_fb}.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng đối chứng hiệu năng 7 phương pháp trên tập kiểm thử SNAP ego-Facebook ($35.292$ cặp)}
+\label{tab:facebook_results}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l r c c c c c c c c}
+    \toprule
+    \textbf{Phương pháp} & \textbf{Tham số} & \textbf{AUC} & \textbf{AP} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{P@100} & \textbf{P@500} \\
+    \midrule
+    Jaccard          & 0       & 0.9891 & 0.9878 & ---    & ---    & ---    & ---    & 0.9800 & 0.9960 \\
+    Common Neighbors & 0       & 0.9909 & 0.9889 & ---    & ---    & ---    & ---    & 1.0000 & 1.0000 \\
+    Adamic-Adar      & 0       & 0.9921 & 0.9913 & ---    & ---    & ---    & ---    & 1.0000 & 1.0000 \\
+    \midrule
+    GraphSAGE (L2)   & 188.288 & 0.9787 & 0.9737 & 0.8010 & 0.7158 & \textbf{0.9985} & 0.8338 & 1.0000 & 0.9980 \\
+    GAT (4 heads)    &  94.464 & 0.9825 & 0.9787 & 0.8556 & 0.7766 & 0.9984 & 0.8736 & 1.0000 & 1.0000 \\
+    GCN Baseline     &  94.208 & 0.9897 & 0.9881 & 0.8690 & 0.7932 & 0.9981 & 0.8839 & 0.9989 & 0.9989 \\
+    \textbf{Improved GCN} & 115.654 & \textbf{0.9955} & \textbf{0.9943} & \textbf{0.9767} & \textbf{0.9728} & 0.9807 & \textbf{0.9767} & \textbf{1.0000} & \textbf{1.0000} \\
+    \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Phát hiện nổi bật nhất từ \cref{tab:facebook_results} là: trên mạng xã hội dày, cả ba mô hình GNN cơ sở dùng Dot Product (GraphSAGE, GAT, GCN Baseline) đều \textbf{xếp dưới} phương pháp heuristic Adamic-Adar về AUC-ROC ($0.9787$--$0.9897$ so với $0.9921$) và mắc tới $4.591$--$6.996$ dự đoán dương tính giả (\cref{fig:fb_cm}). Chỉ duy nhất \textbf{Improved GCN} vượt qua cả heuristic lẫn toàn bộ GNN cơ sở, đạt \textbf{AUC-ROC = 0.9955}, \textbf{AP = 0.9943}, \textbf{F1 = 0.9767} (+9.28\% F1 so với GCN Baseline), đồng thời đạt độ chuẩn xác tuyệt đối \textbf{P@100 = 1.0000} và \textbf{P@500 = 1.0000}. Số dự đoán dương tính giả giảm mạnh \textbf{89.5\%} (từ $4.591$ xuống chỉ còn $484$, trong khi vẫn giữ Recall rất cao $0.9807$).
+
+\insertfigure[width=0.92\linewidth]{figures/results/07_facebook_model_comparison.png}{So sánh hiệu năng 7 phương pháp trên bộ dữ liệu mạng xã hội SNAP ego-Facebook}{fig:fb_comp}
+
+\insertfigure[width=0.95\linewidth]{figures/results/08_facebook_confusion_matrix.png}{Ma trận nhầm lẫn trên SNAP ego-Facebook cho thấy Improved GCN giảm 89.5\% dương tính giả}{fig:fb_cm}
+
+\insertfigure[width=0.92\linewidth]{figures/results/09_cora_vs_facebook_summary.png}{Đối chiếu tổng hợp hiệu năng giữa hai thái cực đồ thị thưa (Cora) và mạng xã hội dày (SNAP Facebook)}{fig:cora_vs_fb}
+
+\section{Kiểm thử ứng dụng web và đối chứng trên dữ liệu thực tế tùy chỉnh}
+\label{sec:kiemthu_web}
+
+Ứng dụng web hoàn chỉnh được kiểm thử tự động toàn diện qua bộ kịch bản \texttt{web/tests/test\_web.py} gồm 9 nhóm kiểm thử độc lập (tất cả đều đạt \textbf{100\% PASS}). \cref{tab:web_tests} tóm tắt kết quả xác minh kỹ thuật đáp ứng tiêu chuẩn PI 4.2.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp kết quả kiểm thử tự động toàn diện ứng dụng web (\texttt{web/tests/test\_web.py})}
+\label{tab:web_tests}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X c}
+    \toprule
+    \textbf{Nhóm kiểm thử} & \textbf{Nội dung xác minh thực tế} & \textbf{Kết quả} \\
+    \midrule
+    Giao diện \& Tệp tĩnh & Trang chủ 4 Tab, Hướng dẫn nhanh, Lịch sử CSDL, Xuất CSV, CSS/JS/CSV đều \texttt{HTTP 200}. & ĐẠT \\
+    Nhất quán số liệu AI  & Embedding nạp trong \texttt{ModelManager} tái lập chính xác Cora Baseline ($0.8773$) và Improved ($0.9150$). & ĐẠT \\
+    Suy luận nút \& cặp   & Cora (\#650, $85\text{--}502\text{ ms}$, trúng Test ẩn 1/0), Facebook (\#3402, trúng Test ẩn 3/0), bắt lỗi 400 chuẩn. & ĐẠT \\
+    Báo cáo \& Biểu đồ    & Đủ 7 dòng Cora, 7 dòng Facebook, 5 dòng Ablation, 5-seed và 11/11 biểu đồ \texttt{HTTP 200}. & ĐẠT \\
+    Upload bảo mật Tab 2  & Chặn tệp sai đuôi/rỗng/thiếu cột; tự lọc self-loop, cạnh trùng và dòng khuyết. & ĐẠT \\
+    Đối chứng Chế độ 2    & Huấn luyện trực tiếp trên \textbf{Karate Club (1977)} (34 nút, 78 cạnh, Leakage = 0): \textbf{GCN Baseline AUC = 0.6356} vs \textbf{Improved GCN AUC = 0.7911} (+15.55\% AUC), AP = 0.8316. & ĐẠT \\
+    Tối ưu RAM \& Cloud   & Chế độ \texttt{LOW\_MEMORY\_MODE=1} (LRU $\le 1$, lazy-import PyG không nạp lúc boot) khớp 100\% Top-10 \& Cosine; \texttt{StorageService} ghi/đọc CSDL thành công. & ĐẠT \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+Đặc biệt, kết quả đối chứng sống trên mạng xã hội thực tế thứ ba -- \textbf{Zachary's Karate Club (1977)} -- tại Tab 2 (nơi Improved GCN vượt GCN Baseline tới \textbf{+15.55\% AUC} trên cùng tập chia không rò rỉ dữ liệu) khẳng định vững chắc tính tổng quát của kiến trúc đề xuất ngay cả trên đồ thị bên ngoài hoàn toàn độc lập với tập huấn luyện ban đầu.

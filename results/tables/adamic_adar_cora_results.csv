@@ -1,0 +1,2 @@
+method,dataset,split,num_test_pairs,auc_roc,ap
+Adamic-Adar,Cora,test (seed=42),2110,0.6924,0.6944

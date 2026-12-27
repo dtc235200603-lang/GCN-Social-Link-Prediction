@@ -1,0 +1,178 @@
+% ==============================================================================
+% CHƯƠNG 2: CƠ SỞ LÝ THUYẾT VÀ KIẾN TRÚC IMPROVED GCN
+% ==============================================================================
+
+\chapter{CƠ SỞ LÝ THUYẾT VÀ KIẾN TRÚC IMPROVED GCN}
+\label{chap:cossolythuyet}
+
+\section{Biểu diễn đồ thị và các phương pháp Heuristic kinh điển}
+\label{sec:heuristic}
+
+Một đồ thị mạng xã hội vô hướng gồm $N$ đỉnh được biểu diễn bởi ma trận kề đối xứng $\mat{A} \in \{0, 1\}^{N \times N}$ với $A_{uv} = 1$ nếu $(u, v) \in E_{\text{obs}}$ và $A_{uv} = 0$ trong trường hợp ngược lại. Ma trận bậc đường chéo $\mat{D}$ có phần tử $D_{uu} = \sum_{v=1}^{N} A_{uv} = |\Gamma(u)|$, trong đó $\Gamma(u) = \{v \in V \mid (u, v) \in E_{\text{obs}}\}$ ký hiệu tập các nút lân cận trực tiếp của $u$.
+
+Các phương pháp dựa trên cấu trúc cục bộ (\textit{Local Structural Heuristics}) đánh giá khả năng kết nối giữa hai nút $u$ và $v$ trực tiếp từ tập hàng xóm chung $\Gamma(u) \cap \Gamma(v)$ \cite{liben2007link,adamic2003friends}:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Common Neighbors (CN):} Đếm trực tiếp số lượng bạn chung giữa hai nút:
+    \begin{equation}
+        \mathrm{CN}(u, v) = |\Gamma(u) \cap \Gamma(v)|
+        \label{eq:cn}
+    \end{equation}
+    \item \textbf{Jaccard Coefficient:} Chuẩn hóa số bạn chung theo kích thước hợp của hai tập hàng xóm nhằm giảm thiên lệch đối với các nút có bậc quá lớn:
+    \begin{equation}
+        \mathrm{Jaccard}(u, v) = \frac{|\Gamma(u) \cap \Gamma(v)|}{|\Gamma(u) \cup \Gamma(v)|}
+        \label{eq:jaccard}
+    \end{equation}
+    \item \textbf{Adamic-Adar Index (AA):} Gán trọng số lớn hơn cho các bạn chung có bậc nhỏ (bạn chung ``ít mối quan hệ rộng'' mang tính đặc trưng cộng đồng cao hơn) \cite{adamic2003friends}:
+    \begin{equation}
+        \mathrm{AA}(u, v) = \sum_{w \in \Gamma(u) \cap \Gamma(v)} \frac{1}{\log |\Gamma(w)|}
+        \label{eq:aa}
+    \end{equation}
+\end{itemize}
+
+Ưu điểm của nhóm heuristic là tính toán rất nhanh và không cần huấn luyện tham số. Tuy nhiên, khi đồ thị thưa hoặc hai nút chưa có hàng xóm chung ($\Gamma(u) \cap \Gamma(v) = \emptyset$), cả ba công thức trong \cref{eq:cn,eq:jaccard,eq:aa} đều trả về giá trị bằng $0$ và hoàn toàn bỏ qua thông tin thuộc tính nút $\mat{X}$ cũng như cấu trúc lân cận bậc xa hơn.
+
+\section{Mạng nơ-ron đồ thị (GNN) và các mô hình cơ sở}
+\label{sec:gnn_baselines}
+
+\subsection{Khung truyền thông điệp tổng quát (Message Passing)}
+Mạng nơ-ron đồ thị (GNN) khắc phục hạn chế của heuristic bằng cách học một ánh xạ mã hóa (\textit{Encoder}) đưa mỗi nút $u \in V$ về một véc-tơ biểu diễn nhúng chiều thấp $\vect{z}_u \in \R^{d}$. Ở tầng truyền thông điệp thứ $l$, biểu diễn $\vect{h}_u^{(l)}$ của nút $u$ được cập nhật bằng cách tổng hợp thông tin từ các nút lân cận $v \in \Gamma(u)$:
+\begin{equation}
+    \vect{h}_u^{(l)} = \mathrm{UPDATE}^{(l)}\!\left(\vect{h}_u^{(l-1)},\; \mathrm{AGGREGATE}^{(l)}\!\left(\left\{\vect{h}_v^{(l-1)} : v \in \Gamma(u)\right\}\right)\right)
+    \label{eq:message_passing}
+\end{equation}
+với trạng thái khởi tạo $\vect{h}_u^{(0)} = \vect{x}_u$.
+
+\subsection{Mạng tích chập đồ thị truyền thống (GCN Baseline)}
+Kipf và Welling \cite{kipf2017semi} đề xuất phép tích chập đồ thị xấp xỉ bậc nhất trên phổ đồ thị. Sau khi bổ sung khuyên tự nối $\tilde{\mat{A}} = \mat{A} + \mat{I}_N$ và ma trận bậc tương ứng $\tilde{D}_{uu} = \sum_{v} \tilde{A}_{uv}$, quy tắc lan truyền tầng thứ $l$ của GCN có dạng ma trận:
+\begin{equation}
+    \mat{H}^{(l)} = \sigma\!\left(\tilde{\mat{D}}^{-1/2}\tilde{\mat{A}}\tilde{\mat{D}}^{-1/2}\mat{H}^{(l-1)}\mat{W}^{(l)}\right)
+    \label{eq:gcn_layer}
+\end{equation}
+trong đó $\mat{W}^{(l)}$ là ma trận trọng số khả huấn và $\sigma(\cdot)$ là hàm kích hoạt phi tuyến (như ReLU). Trong kiến trúc bộ tự mã hóa đồ thị cơ sở (\textit{Graph Auto-Encoder} -- GAE) \cite{kipf2016variational} dùng cho dự đoán liên kết, hai lớp \texttt{GCNConv} tạo ra véc-tơ nhúng $\vect{z}_u = \vect{h}_u^{(2)}$, sau đó xác suất liên kết được ước lượng bằng bộ giải mã tích vô hướng (\textit{Dot Product Decoder}):
+\begin{equation}
+    \hat{y}_{uv}^{\text{base}} = \mathrm{sigmoid}\!\left(\vect{z}_u^{\top}\vect{z}_v\right) = \frac{1}{1 + \exp(-\vect{z}_u^{\top}\vect{z}_v)}
+    \label{eq:dot_decoder}
+\end{equation}
+
+\subsection{Các mô hình GNN đối chứng: GraphSAGE và GAT}
+Để đảm bảo đánh giá khách quan, đề tài cài đặt thêm hai mô hình GNN tiêu biểu làm đối chứng:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{GraphSAGE} \cite{hamilton2017inductive}: Tách riêng biểu diễn của chính nút trung tâm và tổng hợp trung bình (\textit{Mean Aggregator}) của tập lân cận kèm chuẩn hóa chuẩn $L_2$ (\texttt{normalize=True}):
+    \begin{equation}
+        \vect{h}_u^{(l)} = \frac{\sigma\!\left(\mat{W}_1^{(l)}\vect{h}_u^{(l-1)} + \mat{W}_2^{(l)} \cdot \frac{1}{|\Gamma(u)|}\sum_{v \in \Gamma(u)} \vect{h}_v^{(l-1)}\right)}{\left\|\sigma\!\left(\mat{W}_1^{(l)}\vect{h}_u^{(l-1)} + \mat{W}_2^{(l)} \cdot \frac{1}{|\Gamma(u)|}\sum_{v \in \Gamma(u)} \vect{h}_v^{(l-1)}\right)\right\|_2}
+        \label{eq:graphsage}
+    \end{equation}
+    \item \textbf{Graph Attention Network (GAT)} \cite{velickovic2018graph}: Sử dụng cơ chế chú ý đa đầu (\textit{Multi-Head Attention}) học trọng số chú ý $\alpha_{uv}^{(k)}$ giữa nút $u$ và lân cận $v \in \Gamma(u) \cup \{u\}$ bằng hàm Softmax chuẩn hóa theo từng nút đích:
+    \begin{equation}
+        \alpha_{uv}^{(k)} = \frac{\exp\!\left(\mathrm{LeakyReLU}\!\left(\vect{a}_k^{\top}\left[\mat{W}_k\vect{h}_u \,\|\, \mat{W}_k\vect{h}_v\right]\right)\right)}{\sum_{j \in \Gamma(u)\cup\{u\}} \exp\!\left(\mathrm{LeakyReLU}\!\left(\vect{a}_k^{\top}\left[\mat{W}_k\vect{h}_u \,\|\, \mat{W}_k\vect{h}_j\right]\right)\right)}
+        \label{eq:gat_attn}
+    \end{equation}
+\end{itemize}
+
+\section{Phân tích ba hạn chế cốt lõi của GCN truyền thống}
+\label{sec:gcn_limitations}
+
+Từ \cref{eq:gcn_layer,eq:dot_decoder}, có thể rút ra ba hạn chế trực tiếp ảnh hưởng tới chất lượng dự đoán liên kết của GCN Baseline:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Trọng số cạnh cố định theo bậc nút:} Hệ số chuẩn hóa $(\tilde{D}_{uu}\tilde{D}_{vv})^{-1/2}$ trong \cref{eq:gcn_layer} hoàn toàn cố định theo tô-pô, không phản ánh mức độ tương đồng nội dung giữa hai nút kề. Do đó, các cạnh nhiễu hoặc các kết nối xuyên cộng đồng vẫn truyền thông điệp với cường độ ngang hàng với các cạnh đồng nhất.
+    \item \textbf{Hiện tượng làm mịn quá mức (Over-smoothing):} Việc lặp lại phép lấy trung bình lân cận qua nhiều lớp \texttt{GCNConv} khiến biểu diễn các nút trong cùng thành phần liên thông hội tụ dần về nhau \cite{li2018deeper}. Khi chỉ giữ đầu ra tầng cuối $\vect{h}_u^{(2)}$, thông tin đặc trưng riêng của nút (0-hop) và cấu trúc cục bộ trực tiếp (1-hop) bị pha loãng, đặc biệt gây bất lợi cho nhóm nút ít liên kết.
+    \item \textbf{Bộ giải mã tích vô hướng tuyến tính và thiếu thông tin cấu trúc cặp nút:} Phép tính $\vect{z}_u^{\top}\vect{z}_v$ trong \cref{eq:dot_decoder} mang tính song tuyến đơn giản, nhạy cảm với độ lớn chuẩn véc-tơ nhúng và có xu hướng đẩy xác suất lên trên ngưỡng $0.5$ cho nhiều cặp nút cùng vùng nhưng không thực sự liên kết, dẫn đến số lượng dương tính giả (FP) rất lớn. Hơn nữa, việc nén thông tin vào từng nút độc lập làm suy giảm khả năng đếm chính xác các mẫu cấu trúc bậc hai giữa cặp nút $(u, v)$ như số bạn chung \cite{zhang2018link}.
+\end{enumerate}
+
+\section{Đề xuất kiến trúc Improved GCN ba khối}
+\label{sec:improved_gcn}
+
+Nhằm giải quyết đồng bộ ba hạn chế trên mà vẫn giữ nguyên bản chất lõi tích chập đồ thị \texttt{GCNConv}, đề tài thiết kế kiến trúc \textbf{Improved GCN} gồm bước chiếu đặc trưng đầu vào kết hợp ba khối mô-đun độc lập (cho phép bật/tắt linh hoạt khi thực hiện Ablation Study).
+
+Trước hết, ma trận đặc trưng đầu vào $\mat{X} \in \R^{N \times F}$ được chiếu sang không gian ẩn $d = 64$ chiều để tạo biểu diễn mức \textbf{0-hop}:
+\begin{equation}
+    \mat{H}^{(0)} = \mathrm{LayerNorm}\!\left(\mathrm{ReLU}\!\left(\mathrm{Dropout}(\mat{X})\,\mat{W}_{\text{in}} + \vect{b}_{\text{in}}\right)\right) \in \R^{N \times d}
+    \label{eq:h0_proj}
+\end{equation}
+Việc chuẩn hóa bằng \texttt{LayerNorm} \cite{ba2016layer} giúp ổn định biên độ biểu diễn giữa các nút có bậc và độ thưa thuộc tính rất khác nhau.
+
+\subsection{Khối 1: Trọng số cạnh thích nghi đối xứng (Adaptive Edge Weight)}
+Thay vì sử dụng trọng số cạnh đồng nhất bằng $1$, tại mỗi tầng tích chập $l \in \{1, 2\}$, một mạng con nhẹ $\phi_{\text{edge}}^{(l)}$ ước lượng trọng số cạnh thích nghi đối xứng $w_{uv}^{(l)} \in (0.5, 1.5)$ từ đặc trưng tương tác đối xứng của cặp nút kề $(u, v) \in E_{\text{obs}}$:
+\begin{equation}
+    \vect{e}_{uv}^{(l)} = \left[\vect{h}_u^{(l-1)} \odot \vect{h}_v^{(l-1)} \;\Big\|\; \left|\vect{h}_u^{(l-1)} - \vect{h}_v^{(l-1)}\right|\right] \in \R^{2d}
+    \label{eq:edge_feat}
+\end{equation}
+\begin{equation}
+    w_{uv}^{(l)} = 0.5 + \mathrm{sigmoid}\!\left(\vect{v}_l^{\top}\,\mathrm{ReLU}\!\left(\mat{W}_{e}^{(l)}\vect{e}_{uv}^{(l)} + \vect{b}_{e}^{(l)}\right) + c_l\right) \in (0.5, 1.5)
+    \label{eq:adaptive_weight}
+\end{equation}
+trong đó $\odot$ là tích Hadamard (tích từng phần tử) và $|\cdot|$ là giá trị tuyệt đối từng phần tử. Vì cả $\vect{h}_u \odot \vect{h}_v$ lẫn $|\vect{h}_u - \vect{h}_v|$ đều bất biến khi hoán vị $u \leftrightarrow v$, trọng số học được bảo đảm tính đối xứng tuyệt đối $w_{uv}^{(l)} = w_{vu}^{(l)}$ trên đồ thị vô hướng. Việc giới hạn dải giá trị trong $(0.5, 1.5)$ giúp điều tiết linh hoạt cường độ cạnh (tăng tới $1.5\times$ với cạnh tin cậy và giảm còn $0.5\times$ với cạnh nhiễu) mà không làm triệt tiêu kết nối đồ thị hay gây mất ổn định gradient. Trọng số $w_{uv}^{(l)}$ được truyền trực tiếp vào tham số \texttt{edge\_weight} của hai lớp \texttt{GCNConv} kèm \texttt{LayerNorm}:
+\begin{equation}
+    \mat{H}^{(1)} = \mathrm{LayerNorm}\!\left(\mathrm{ReLU}\!\left(\mathrm{GCNConv}_1(\mat{H}^{(0)}, E_{\text{obs}}, \vect{w}^{(1)})\right)\right)
+    \label{eq:h1_conv}
+\end{equation}
+\begin{equation}
+    \mat{H}^{(2)} = \mathrm{LayerNorm}\!\left(\mathrm{GCNConv}_2(\mathrm{Dropout}(\mat{H}^{(1)}), E_{\text{obs}}, \vect{w}^{(2)})\right)
+    \label{eq:h2_conv}
+\end{equation}
+
+\subsection{Khối 2: Tổng hợp biểu diễn đa tầng (Multi-Layer Aggregation)}
+Lấy cảm hứng từ cơ chế kết nối nhảy tầng (\textit{Jumping Knowledge}) \cite{xu2018representation}, thay vì chỉ lấy $\mat{H}^{(2)}$, Khối 2 kết hợp tuyến tính có trọng số học được cả ba tầng biểu diễn \textbf{0-hop} (thuộc tính bản thân nút), \textbf{1-hop} (lân cận trực tiếp) và \textbf{2-hop} (cấu trúc mở rộng):
+\begin{equation}
+    \vect{\alpha} = \mathrm{softmax}(\vect{\beta}) = (\alpha_0, \alpha_1, \alpha_2), \quad \sum_{k=0}^{2} \alpha_k = 1
+    \label{eq:layer_alpha}
+\end{equation}
+\begin{equation}
+    \mat{Z} = \alpha_0 \mat{H}^{(0)} + \alpha_1 \mat{H}^{(1)} + \alpha_2 \mat{H}^{(2)} \in \R^{N \times d}
+    \label{eq:multilayer_agg}
+\end{equation}
+trong đó $\vect{\beta} \in \R^3$ là tham số khả huấn khởi tạo tại $\vect{0}$. Cơ chế này giúp mô hình tự thích nghi tỷ lệ giữa đặc trưng gốc và thông tin đồ thị theo đặc thù từng mạng (đồ thị thưa hay đồ thị dày), trực tiếp hạn chế hiện tượng làm mịn quá mức và cải thiện rõ rệt chất lượng biểu diễn cho nút ít liên kết.
+
+\subsection{Khối 3: Bộ giải mã phi tuyến Hadamard-MLP và cấu trúc cục bộ}
+Để khắc phục giới hạn tuyến tính của Dot Product, biểu diễn cặp nút $(u, v)$ được xây dựng theo dạng đối xứng kết hợp biểu diễn học sâu với véc-tơ đặc trưng cấu trúc cục bộ $\vect{s}_{uv}$ tính hoàn toàn trên đồ thị quan sát $E_{\text{obs}}$:
+\begin{equation}
+    \vect{s}_{uv} = \left[\log\!\left(1 + \mathrm{CN}_{E_{\text{obs}}}(u, v)\right),\;\; \log\!\left(1 + \mathrm{AA}_{E_{\text{obs}}}(u, v)\right)\right]^{\top} \in \R^{2}
+    \label{eq:local_struct}
+\end{equation}
+\begin{equation}
+    \vect{p}_{uv} = \left[\vect{z}_u \odot \vect{z}_v \;\Big\|\; |\vect{z}_u - \vect{z}_v| \;\Big\|\; \mathrm{Dropout}(\vect{s}_{uv})\right] \in \R^{2d + 2}
+    \label{eq:pair_vec}
+\end{equation}
+Sau đó, mạng Perceptron đa tầng (MLP) hai lớp kèm \texttt{LayerNorm}, hàm kích hoạt \texttt{ReLU} và \texttt{Dropout} tính toán điểm logit và xác suất liên kết:
+\begin{equation}
+    \hat{y}_{uv}^{\text{imp}} = \mathrm{sigmoid}\!\left(\mat{W}_2^{\text{dec}}\,\mathrm{Dropout}\!\left(\mathrm{ReLU}\!\left(\mathrm{LayerNorm}\!\left(\mat{W}_1^{\text{dec}}\vect{p}_{uv} + \vect{b}_1^{\text{dec}}\right)\right)\right) + b_2^{\text{dec}}\right)
+    \label{eq:mlp_decoder}
+\end{equation}
+
+\academicnote{Tính không rò rỉ dữ liệu của đặc trưng $\vect{s}_{uv}$: Trên đồ thị đơn vô hướng không có khuyên tự nối, với mọi cặp cạnh dương $(u, v) \in E_{\text{train}}$, bản thân cạnh $(u, v)$ không nằm trong tập bạn chung $\Gamma(u) \cap \Gamma(v)$ và không làm thay đổi bậc $|\Gamma(w)|$ của bất kỳ nút cầu nối $w \in \Gamma(u) \cap \Gamma(v)$ nào. Vì vậy, việc tính $\mathrm{CN}$ và $\mathrm{AA}$ chỉ trên đồ thị đầu vào cho phép đảm bảo tuyệt đối không có rò rỉ nhãn mục tiêu (\textit{Zero Target Leakage}). Đồng thời, lớp \texttt{Dropout(0.2)} lên $\vect{s}_{uv}$ ngăn mô hình phụ thuộc quá mức vào heuristic khi gặp các cặp nút có $\mathrm{CN}=0$.}
+
+\section{Hàm mất mát, tối ưu hóa và các chỉ số đánh giá}
+\label{sec:loss_metrics}
+
+\subsection{Hàm mất mát và thuật toán tối ưu}
+Bài toán dự đoán liên kết được huấn luyện dưới dạng phân loại nhị phân cân bằng giữa tập cạnh dương $E^{+}$ ($y_{uv} = 1$) và tập cạnh âm lấy mẫu ngẫu nhiên $E^{-}$ ($y_{uv} = 0$) thông qua hàm mất mát Binary Cross-Entropy với đầu vào logit (\texttt{BCEWithLogitsLoss}):
+\begin{equation}
+    \mathcal{L}_{\text{BCE}} = -\frac{1}{|E^{+} \cup E^{-}|} \sum_{(u, v) \in E^{+} \cup E^{-}} \left[y_{uv}\log(\hat{y}_{uv}) + (1 - y_{uv})\log(1 - \hat{y}_{uv})\right]
+    \label{eq:bce_loss}
+\end{equation}
+Các tham số mô hình được tối ưu bằng thuật toán \textbf{Adam} \cite{kingma2015adam} kết hợp điều chuẩn $L_2$ (\textit{Weight Decay} $= 5 \times 10^{-4}$) và dừng sớm (\textit{Early Stopping}) theo chỉ số Validation AUC với ngưỡng kiên nhẫn $\text{patience} = 20$ epoch nhằm tránh quá khớp.
+
+\subsection{Các chỉ số đánh giá định lượng}
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{AUC-ROC:} Diện tích dưới đường cong đặc trưng hoạt động (\textit{Receiver Operating Characteristic}), biểu thị xác suất một cạnh dương thực sự được mô hình chấm điểm cao hơn một cặp âm ngẫu nhiên (không phụ thuộc ngưỡng phân loại).
+    \item \textbf{Average Precision (AP):} Diện tích dưới đường cong Precision-Recall, đánh giá chính xác khả năng đẩy các liên kết đúng lên đầu danh sách xếp hạng.
+    \item \textbf{Precision@K và Recall@K:} Đo tỷ lệ liên kết thật nằm trong Top-$K$ cặp có xác suất cao nhất và tỷ lệ liên kết thật được bao phủ trong Top-$K$.
+    \item \textbf{Precision, Recall, F1-score và Ma trận nhầm lẫn:} Đánh giá chất lượng quyết định nhị phân tại ngưỡng chuẩn $\tau = 0.5$:
+    \begin{equation}
+        \mathrm{Precision} = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FP}}, \quad
+        \mathrm{Recall} = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN}}, \quad
+        \mathrm{F1} = \frac{2 \cdot \mathrm{Precision} \cdot \mathrm{Recall}}{\mathrm{Precision} + \mathrm{Recall}}
+        \label{eq:prf1}
+    \end{equation}
+\end{itemize}
+
+\section{Các công nghệ và thư viện sử dụng}
+\label{sec:congnghe}
+
+Hệ thống nghiên cứu và ứng dụng minh họa được xây dựng trên nền tảng mã nguồn mở Python:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{PyTorch và PyTorch Geometric (PyG)} \cite{paszke2019pytorch,fey2019fast}: Xây dựng các lớp tích chập đồ thị (\texttt{GCNConv}, \texttt{SAGEConv}, \texttt{GATConv}), cơ chế chia cạnh \texttt{RandomLinkSplit} và huấn luyện mô hình trên cả CPU cục bộ lẫn GPU NVIDIA T4 (Google Colab).
+    \item \textbf{NetworkX, NumPy, SciPy và Scikit-learn}: Phân tích đặc trưng tô-pô đồ thị, tính các chỉ số cấu trúc, giảm chiều t-SNE và tính toán toàn bộ độ đo đánh giá.
+    \item \textbf{FastAPI, Cytoscape.js và Chart.js}: Xây dựng dịch vụ REST API hiệu năng cao tích hợp trực tiếp mô hình đã huấn luyện, trực quan hóa đồ thị tương tác và biểu đồ thống kê trên trình duyệt.
+    \item \textbf{SQLite / PostgreSQL}: Lưu trữ lịch sử truy vấn dự đoán theo kiến trúc tách tầng dữ liệu, tương thích cục bộ và sẵn sàng kết nối cơ sở dữ liệu đám mây.
+\end{itemize}

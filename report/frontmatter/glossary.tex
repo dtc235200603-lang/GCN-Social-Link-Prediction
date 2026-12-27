@@ -1,0 +1,29 @@
+% ==============================================================================
+% FRONTMATTER: GLOSSARY.TEX
+% Danh mục thuật ngữ chuyên ngành và giải thích ý nghĩa.
+% ==============================================================================
+
+\chapter*{DANH MỤC THUẬT NGỮ}
+\addcontentsline{toc}{chapter}{DANH MỤC THUẬT NGỮ}
+
+\begin{table}[htbp]
+\centering
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{3.2cm} c >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Thuật ngữ} & \textbf{Tiếng Anh} & \textbf{Viết tắt} & \textbf{Giải thích} \\
+    \midrule
+    Dự đoán liên kết & Link Prediction & LP & Bài toán ước lượng xác suất tồn tại hoặc hình thành cạnh mới giữa hai nút chưa kết nối trên đồ thị. \\
+    Mạng nơ-ron đồ thị & Graph Neural Network & GNN & Họ kiến trúc học sâu hoạt động trực tiếp trên dữ liệu cấu trúc đồ thị bằng cơ chế truyền thông điệp. \\
+    Mạng tích chập đồ thị & Graph Convolutional Network & GCN & Kiến trúc GNN cập nhật biểu diễn mỗi nút bằng phép tổng hợp có chuẩn hóa theo bậc từ lân cận. \\
+    Truyền thông điệp & Message Passing & MP & Cơ chế lan truyền và tổng hợp đặc trưng giữa các nút kề nhau qua từng tầng mạng đồ thị. \\
+    Biểu diễn nhúng nút & Node Embedding & --- & Véc-tơ số thực chiều thấp biểu diễn cô đọng cả cấu trúc cục bộ và thuộc tính của một nút. \\
+    Làm mịn quá mức & Over-smoothing & --- & Hiện tượng biểu diễn các nút khác nhau trở nên quá giống nhau khi xếp chồng nhiều tầng tích chập đồ thị. \\
+    Lấy mẫu cạnh âm & Negative Sampling & --- & Kỹ thuật chọn ngẫu nhiên các cặp nút không có cạnh để tạo mẫu âm phục vụ huấn luyện nhị phân. \\
+    Rò rỉ dữ liệu & Data Leakage & --- & Lỗi để thông tin cạnh kiểm định/kiểm thử lọt vào đồ thị đầu vào truyền thông điệp khi huấn luyện. \\
+    Thử nghiệm loại bỏ & Ablation Study & --- & Thực nghiệm tắt từng thành phần kiến trúc để đo lường định lượng đóng góp của từng khối cải tiến. \\
+    Nút ít liên kết & Cold-start / Low-degree Node & --- & Các nút mới hoặc có bậc rất nhỏ, thiếu thông tin lân cận chung khiến phương pháp heuristic khó dự đoán. \\
+    \bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage

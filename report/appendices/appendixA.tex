@@ -1,0 +1,51 @@
+% ==============================================================================
+% PHỤ LỤC A: MÃ NGUỒN CHƯƠNG TRÌNH
+% ==============================================================================
+
+\chapter{MÃ NGUỒN CHƯƠNG TRÌNH}
+\label{app:sourcecode}
+
+\section{Thông tin kho mã nguồn (Repository)}
+
+Toàn bộ mã nguồn nghiên cứu, kịch bản huấn luyện, bộ kiểm thử tự động và ứng dụng web minh họa của đề tài được tổ chức theo cấu trúc mô-đun rõ ràng:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Tên dự án:} \texttt{GCN-Social-Link-Prediction}
+    \item \textbf{Tác giả:} \studentname\ (\studentid, \studentclass)
+    \item \textbf{Địa chỉ kho lưu trữ trực tuyến:} \textit{(Cập nhật liên kết GitHub công khai ngay sau khi hoàn tất đẩy mã nguồn và triển khai trực tuyến)}
+    \item \textbf{Khả năng tái lập:} Toàn bộ bộ chia dữ liệu được khóa cứng (\texttt{seed=42}) kèm 8 tệp trọng số đã huấn luyện và 2 gói suy luận nhẹ cho môi trường đám mây.
+\end{itemize}
+
+\section{Cấu trúc thư mục dự án}
+
+\cref{lst:tree} mô tả cấu trúc cây thư mục thực tế của toàn bộ hệ thống nghiên cứu và ứng dụng web.
+
+\begin{lstlisting}[language={}, caption={Cấu trúc cây thư mục thực tế của dự án GCN-Social-Link-Prediction}, label={lst:tree}]
+GCN-Social-Link-Prediction/
+|-- data/
+|   |-- processed/              # Goi suy luan nhe (web_bundle_cora.pt, facebook)
+|   |-- raw/                    # Du lieu goc SNAP Facebook, karate_club_1977.csv
+|   `-- splits/                 # Bo chia khoa cung (seed=42, Data Leakage = 0)
+|-- models/                     # 8 checkpoint GNN da huan luyen (.pt)
+|-- notebooks/                  # Script/Notebook chay GPU tren Google Colab
+|-- results/
+|   |-- figures/                # 11 bieu do chat luong cao 300 DPI
+|   |-- logs/                   # Diem du doan tho (.npz)
+|   `-- tables/                 # Bang so lieu thuc nghiem (.csv)
+|-- src/
+|   |-- evaluation/             # Danh gia Heuristic, 7 mo hinh, ve 11 bieu do
+|   |-- models/                 # gcn_baseline, graphsage, gat, improved_gcn
+|   |-- preprocessing/          # prepare_facebook_dataset.py
+|   |-- training/               # Huan luyen GNN, Ablation Study, 5-seed
+|   `-- utils/                  # graph_features.py, export_web_artifacts.py
+|-- web/
+|   |-- app.py                  # Ung dung REST API FastAPI chinh
+|   |-- config.py               # Quan ly bien moi truong (.env / Cloud)
+|   |-- services/               # model_manager, inference, custom_graph, report, storage
+|   |-- static/                 # style.css, app.js, karate_club_1977.csv
+|   |-- templates/              # index.html (4 Tab Responsive)
+|   `-- tests/                  # test_web.py (9 nhom kiem thu tu dong)
+|-- .env.example                # Mau cau hinh moi truong Localhost / Cloud
+|-- requirements.txt            # Moi truong nghien cuu day du (Windows)
+|-- requirements-web.txt        # Thu vien gon nhe cho Web & Cloud (Linux)
+`-- README.md                   # Huong dan chi tiet du an
+\end{lstlisting}

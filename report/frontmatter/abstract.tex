@@ -1,0 +1,18 @@
+% ==============================================================================
+% FRONTMATTER: ABSTRACT.TEX
+% Tóm tắt báo cáo đồ án tốt nghiệp và từ khóa nghiên cứu.
+% ==============================================================================
+
+\chapter*{TÓM TẮT BÁO CÁO}
+\addcontentsline{toc}{chapter}{TÓM TẮT BÁO CÁO}
+
+Bài toán dự đoán liên kết (\textit{Link Prediction}) trên mạng xã hội giữ vai trò nền tảng trong các hệ thống gợi ý kết bạn, khám phá cộng đồng và dự báo tương tác trực tuyến. Các phương pháp truyền thống dựa trên cấu trúc cục bộ như Common Neighbors, Jaccard hay Adamic-Adar tuy nhanh nhưng suy giảm mạnh khi hai nút chưa có hàng xóm chung trên đồ thị thưa. Trong khi đó, mô hình Mạng tích chập đồ thị truyền thống (\textit{Graph Convolutional Network} -- GCN) tuy khai thác được đồng thời cấu trúc đồ thị và thuộc tính nút nhưng vẫn tồn tại ba hạn chế lớn: (1) trọng số truyền thông điệp cố định theo bậc nút mà không phân biệt mức độ tương đồng giữa các cặp nút kề; (2) dễ xảy ra hiện tượng làm mịn quá mức (\textit{over-smoothing}) khi chỉ sử dụng biểu diễn tầng cuối; và (3) bộ giải mã tích vô hướng (\textit{Dot Product}) mang tính tuyến tính, dẫn đến tỷ lệ dự đoán dương tính giả (\textit{False Positive}) cao.
+
+Để khắc phục đồng thời các hạn chế trên, đồ án đề xuất kiến trúc \textbf{Improved GCN} giữ nguyên lõi tích chập \texttt{GCNConv} nhưng tích hợp ba khối cải tiến dạng mô-đun có thể kiểm chứng độc lập: (i) \textbf{Khối trọng số cạnh thích nghi đối xứng} học trọng số $w_{uv} \in (0.5, 1.5)$ trên không gian ẩn; (ii) \textbf{Khối tổng hợp biểu diễn đa tầng} kết hợp các biểu diễn 0-hop, 1-hop và 2-hop cùng chuẩn hóa \texttt{LayerNorm} và trọng số học được; và (iii) \textbf{Bộ giải mã phi tuyến Hadamard-MLP} trên véc-tơ ghép $[\vect{z}_u \odot \vect{z}_v,\; |\vect{z}_u - \vect{z}_v|]$ kết hợp đặc trưng cấu trúc cục bộ không rò rỉ dữ liệu $[\log(1+\mathrm{CN}),\; \log(1+\mathrm{AA})]$.
+
+Thực nghiệm đối chứng nghiêm ngặt chống rò rỉ dữ liệu (\textit{Data Leakage = 0}, khóa cứng bộ chia \texttt{seed=42}) với 6 phương pháp cơ sở (Jaccard, Common Neighbors, Adamic-Adar, GraphSAGE, GCN Baseline, GAT) trên hai bộ dữ liệu chuẩn mang đặc tính đối lập cho thấy Improved GCN đạt kết quả vượt trội toàn diện: trên mạng trích dẫn thưa \textbf{Cora} đạt \textbf{AUC-ROC = 0.9150}, \textbf{AP = 0.9156}, \textbf{F1 = 0.8347} (tăng +3.77\% AUC và giảm 78.0\% False Positive so với GCN Baseline), đồng thời duy trì độ ổn định cao qua 5 hạt giống ngẫu nhiên (\textbf{AUC = 0.9109 $\pm$ 0.0054}); trên mạng xã hội dày \textbf{SNAP ego-Facebook} đạt \textbf{AUC-ROC = 0.9955}, \textbf{AP = 0.9943}, \textbf{F1 = 0.9767} (giảm 89.5\% False Positive). Thử nghiệm loại bỏ thành phần (\textit{Ablation Study}) khẳng định đóng góp thực chất của từng khối cải tiến. Cuối cùng, mô hình được tích hợp vào ứng dụng web tương tác (FastAPI, Cytoscape.js, Chart.js) hỗ trợ trực quan hóa đồ thị, đối chiếu mô hình theo thời gian thực, tải lên mạng xã hội tùy chỉnh (kiểm chứng trực tiếp trên Zachary's Karate Club 1977 với Test AUC = 0.7911 so với 0.6356 của GCN Baseline) và sẵn sàng triển khai đám mây.
+
+\vspace{0.8cm}
+\noindent\textbf{Từ khóa:} Dự đoán liên kết, Mạng xã hội, Mạng tích chập đồ thị, Improved GCN, Trọng số cạnh thích nghi, Tổng hợp đa tầng, Hadamard-MLP, PyTorch Geometric.
+
+\clearpage

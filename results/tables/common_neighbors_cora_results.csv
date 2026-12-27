@@ -1,0 +1,2 @@
+method,dataset,split,num_test_pairs,auc_roc,ap
+Common Neighbors,Cora,test (seed=42),2110,0.6916,0.6897

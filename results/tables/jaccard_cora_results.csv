@@ -1,0 +1,2 @@
+method,dataset,split,num_test_pairs,auc_roc,ap
+Jaccard,Cora,test (seed=42),2110,0.6905,0.6852

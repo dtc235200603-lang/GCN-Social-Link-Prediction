@@ -1,0 +1,52 @@
+% ==============================================================================
+% PHỤ LỤC B: HƯỚNG DẪN CÀI ĐẶT VÀ VẬN HÀNH
+% ==============================================================================
+
+\chapter{HƯỚNG DẪN CÀI ĐẶT VÀ VẬN HÀNH}
+\label{app:installation}
+
+\section{Yêu cầu hệ thống}
+
+Hệ thống nghiên cứu và ứng dụng web minh họa có thể vận hành ổn định trên cấu hình phần cứng phổ thông:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Hệ điều hành:} Windows 10/11 64-bit, Linux (Ubuntu 20.04+) hoặc macOS.
+    \item \textbf{Python:} Phiên bản 3.10 trở lên (môi trường phát triển sử dụng Python 3.14.6).
+    \item \textbf{Bộ nhớ RAM:} Tối thiểu 4 GB RAM (ở chế độ \texttt{LOW\_MEMORY\_MODE=1} có thể vận hành nhẹ trên hạ tầng đám mây).
+    \item \textbf{Phần cứng tính toán:} Chạy mượt trên CPU; khuyến nghị GPU NVIDIA (hoặc Google Colab T4) nếu huấn luyện lại toàn bộ đồ thị lớn như SNAP ego-Facebook.
+\end{itemize}
+
+\section{Các bước cài đặt và khởi chạy trên máy cục bộ}
+
+\subsection{Bước 1: Tạo môi trường ảo và cài đặt thư viện}
+\begin{lstlisting}[language=bash, caption={Khởi tạo môi trường ảo Python và cài đặt thư viện Web}]
+# Di chuyen vao thu muc du an
+cd GCN-Social-Link-Prediction
+
+# Tao va kich hoat moi truong ao (Windows PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Cai dat cac goi phu thuoc gon nhe cho ung dung Web
+pip install --upgrade pip
+pip install -r requirements-web.txt
+\end{lstlisting}
+
+\subsection{Bước 2: Khởi chạy máy chủ Web FastAPI}
+\begin{lstlisting}[language=bash, caption={Lệnh khởi chạy máy chủ FastAPI Localhost}]
+python -m uvicorn web.app:app --host 127.0.0.1 --port 8000
+\end{lstlisting}
+Mở trình duyệt Chrome hoặc Edge và truy cập địa chỉ \url{http://127.0.0.1:8000}.
+
+\subsection{Bước 3: Chạy bộ kiểm thử tự động toàn diện}
+\begin{lstlisting}[language=bash, caption={Thực thi 9 nhóm kiểm thử tự động xác minh toàn hệ thống}]
+python -u web/tests/test_web.py
+\end{lstlisting}
+
+\section{Cấu hình biến môi trường cho triển khai đám mây}
+
+Khi triển khai lên dịch vụ đám mây (như Hugging Face Spaces Docker hoặc Render kết hợp PostgreSQL trên Clever Cloud), sao chép tệp \texttt{.env.example} và thiết lập các biến môi trường chính sau:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \texttt{LOW\_MEMORY\_MODE=1} và \texttt{MAX\_CACHED\_DATASETS=1}: sử dụng gói nhúng siêu nhẹ \texttt{web\_bundle\_*.pt} (giảm 85--88\% dung lượng) và bộ nhớ đệm LRU.
+    \item \texttt{ENABLE\_MODE2\_TRAINING=1}: bật huấn luyện đối chứng Chế độ 2 ở Tab 2 với cơ chế nạp lười PyTorch Geometric.
+    \item \texttt{DATABASE\_URL=postgresql://...}: chuỗi kết nối PostgreSQL từ Clever Cloud để lưu bền vững lịch sử truy vấn thay cho SQLite cục bộ.
+\end{itemize}

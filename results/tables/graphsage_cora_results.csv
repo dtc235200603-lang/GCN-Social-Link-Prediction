@@ -1,0 +1,2 @@
+method,dataset,split,params,best_epoch,stop_epoch,val_auc,val_ap,test_auc,test_ap,test_accuracy,test_precision,test_recall,test_f1
+GraphSAGE,Cora,test (seed=42),191744,13,33,0.8714,0.8757,0.8767,0.8791,0.7185,0.6506,0.9441,0.7703

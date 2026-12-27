@@ -1,0 +1,6 @@
+variant,use_adaptive_weight,use_multilayer,use_mlp_decoder,use_local_struct,params,best_epoch,stop_epoch,val_auc,val_ap,test_auc,test_ap,test_accuracy,test_precision,test_recall,test_f1,delta_auc_vs_full,delta_ap_vs_full,delta_f1_vs_full
+Improved GCN (Full),True,True,True,True,117382,12,32,0.8951,0.9077,0.9150,0.9156,0.8427,0.8793,0.7943,0.8347,+0.0000,+0.0000,+0.0000
+w/o Local Struct (CN/AA),True,True,True,False,117254,13,33,0.9005,0.9070,0.9038,0.9033,0.8137,0.8744,0.7327,0.7973,-0.0112,-0.0123,-0.0373
+w/o Adaptive Edge Weight,False,True,True,True,109060,11,31,0.9055,0.9120,0.9115,0.9098,0.8303,0.8885,0.7555,0.8166,-0.0035,-0.0058,-0.0181
+w/o Multi-Layer Aggregation,True,False,True,True,117379,13,33,0.8986,0.9013,0.9096,0.9136,0.8246,0.8609,0.7744,0.8154,-0.0054,-0.0020,-0.0193
+w/o Hadamard-MLP (Dot Product),True,True,False,True,108808,7,27,0.8088,0.8015,0.8005,0.7991,0.6014,0.5585,0.9678,0.7083,-0.1145,-0.1165,-0.1264

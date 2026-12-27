@@ -1,0 +1,56 @@
+% ==============================================================================
+% CHƯƠNG 5: ĐÁNH GIÁ VÀ KẾT LUẬN
+% ==============================================================================
+
+\chapter{ĐÁNH GIÁ VÀ KẾT LUẬN}
+\label{chap:ketluan}
+
+\section{Các kết quả đạt được}
+\label{sec:ketqua_datduoc}
+
+Sau quá trình nghiên cứu lý thuyết, thiết kế kiến trúc, thực nghiệm đối chứng và xây dựng ứng dụng hoàn chỉnh cho đề tài \textbf{``\reporttitle''}, đồ án đã hoàn thành toàn bộ các mục tiêu và chuẩn năng lực đề ra trong đề cương:
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{Chuẩn hóa dữ liệu và quy trình thực nghiệm chống rò rỉ:} Khảo sát chi tiết cấu trúc tô-pô của hai bộ dữ liệu chuẩn mang đặc tính đối lập là \textbf{Cora} ($2.708$ nút, $5.278$ cạnh, mật độ $0.00144$) và \textbf{SNAP ego-Facebook} ($4.039$ nút, $88.234$ cạnh, mật độ $0.01082$, $4.031/4.039$ nút có thuộc tính hồ sơ); thiết lập bộ chia khóa cứng 70/10/20 (\texttt{seed=42}) được kiểm chứng tự động đạt \textbf{Data Leakage = 0}.
+    \item \textbf{Đề xuất kiến trúc Improved GCN ba khối mô-đun:} Giữ nguyên lõi tích chập \texttt{GCNConv} nhưng khắc phục hiệu quả ba hạn chế cốt lõi của GCN truyền thống thông qua: (i) trọng số cạnh thích nghi đối xứng $w_{uv} \in (0.5, 1.5)$, (ii) tổng hợp biểu diễn đa tầng 0/1/2-hop kèm chuẩn hóa \texttt{LayerNorm}, và (iii) bộ giải mã phi tuyến Hadamard-MLP kết hợp đặc trưng cấu trúc cục bộ không rò rỉ dữ liệu $[\log(1+\mathrm{CN}),\, \log(1+\mathrm{AA})]$.
+    \item \textbf{Hiệu năng vượt trội và nhất quán trên cả ba bộ dữ liệu thật:}
+    \begin{itemize}
+        \item Trên \textbf{Cora}: đạt \textbf{Test AUC = 0.9150}, \textbf{AP = 0.9156}, \textbf{F1 = 0.8347}, \textbf{P@500 = 0.9660} (vượt $+3.77\%$ AUC và giảm $78.0\%$ dương tính giả FP so với GCN Baseline), ổn định qua 5 hạt giống ngẫu nhiên (\textbf{AUC = 0.9109 $\pm$ 0.0054}).
+        \item Trên \textbf{SNAP ego-Facebook}: đạt \textbf{Test AUC = 0.9955}, \textbf{AP = 0.9943}, \textbf{F1 = 0.9767}, \textbf{P@100 = P@500 = 1.0000} (vượt cả Adamic-Adar lẫn toàn bộ GNN cơ sở và giảm $89.5\%$ FP).
+        \item Trên \textbf{Zachary's Karate Club (1977)} (kiểm chứng trực tiếp tại ứng dụng web): đạt \textbf{Test AUC = 0.7911} so với $0.6356$ của GCN Baseline trên cùng tập chia không rò rỉ.
+        \item Thử nghiệm \textbf{Ablation Study} xác nhận đóng góp thực chất của từng khối cải tiến; ngay cả khi tắt hoàn toàn đặc trưng CN/AA, mô hình vẫn đạt AUC $0.9038$, vượt cao hơn cả GAT ($0.8940$).
+    \end{itemize}
+    \item \textbf{Hoàn thiện ứng dụng web tương tác sẵn sàng triển khai đám mây:} Xây dựng ứng dụng FastAPI + Cytoscape.js + Chart.js gồm 4 Tab chức năng, hỗ trợ đối chiếu song song GCN Baseline vs Improved GCN, hiển thị trọng số đa tầng thật, tải lên mạng xã hội tùy chỉnh, xuất báo cáo \texttt{.csv}, lưu nhật ký truy vấn (SQLite / PostgreSQL) và tối ưu dung lượng gói suy luận nhẹ giảm $85.1\%$--$88.2\%$ với sai lệch AUC bằng $0.0000$. Toàn bộ 9 nhóm kiểm thử tự động đều đạt $100\%$.
+\end{enumerate}
+
+\section{Đánh giá ưu điểm và hạn chế}
+\label{sec:uunhuocdiem}
+
+\subsection{Ưu điểm}
+\begin{itemize}[leftmargin=1.5cm]
+    \item Kiến trúc gọn nhẹ ($117.382$ tham số trên Cora và $115.654$ tham số trên Facebook, thấp hơn nhiều so với GraphSAGE), dễ phân tích cơ chế nội tại và tái lập hoàn toàn.
+    \item Giải quyết xuất sắc bài toán nhóm nút ít liên kết (\textit{cold-start}, $\bar{d} \le 2.5$) trên đồ thị thưa đồng thời kiểm soát triệt để lỗi dương tính giả trên đồ thị dày.
+    \item Ứng dụng web đảm bảo tính nhất quán tuyệt đối với kết quả nghiên cứu, tốc độ suy luận nhanh trên CPU và kiến trúc sạch, sẵn sàng đóng gói triển khai trên hạ tầng đám mây.
+\end{itemize}
+
+\subsection{Hạn chế còn tồn tại}
+\begin{itemize}[leftmargin=1.5cm]
+    \item Trên nhóm nút bậc rất cao của Cora ($\bar{d} > 5.0$), hiệu năng của Improved GCN ($\text{AUC } 0.9123 / \text{F1 } 0.8969$) còn thấp hơn nhẹ so với cơ chế chú ý đa đầu của GAT ($\text{AUC } 0.9214 / \text{F1 } 0.9233$).
+    \item Việc giảm mạnh tỷ lệ dương tính giả trên Cora đi kèm sự đánh đổi có kiểm soát về độ thu hồi Recall ($0.9450 \to 0.7943$ tại ngưỡng cố định $0.5$).
+    \item Phiên bản hiện tại huấn luyện theo phương thức toàn đồ thị (\textit{full-batch}) trên đồ thị tĩnh vô hướng, chưa xử lý trực tiếp đồ thị quy mô hàng triệu đỉnh hoặc đồ thị biến động theo thời gian thực.
+\end{itemize}
+
+\section{Hướng phát triển trong tương lai}
+\label{sec:huongphattrien}
+
+Từ những hạn chế đã phân tích, đề tài định hướng bốn hướng mở rộng thiết thực:
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{Mở rộng sang đồ thị quy mô lớn:} Áp dụng cơ chế lấy mẫu lân cận theo lô nhỏ (\texttt{NeighborLoader} / \textit{mini-batch}) để huấn luyện và đánh giá trên các tập đồ thị hàng trăm nghìn đến hàng triệu nút như \textit{OGB-Collab}.
+    \item \textbf{Hiệu chỉnh ngưỡng quyết định động:} Nghiên cứu tối ưu ngưỡng phân loại $\tau^{*}$ trên tập kiểm định theo mục tiêu bài toán cụ thể (ưu tiên Precision cho gợi ý kết bạn hoặc ưu tiên Recall cho phát hiện rủi ro) thay vì cố định $\tau = 0.5$.
+    \item \textbf{Mở rộng sang đồ thị động và đồ thị có hướng:} Tích hợp thông tin mốc thời gian hình thành cạnh (\textit{Temporal Link Prediction}) và đặc trưng cạnh có hướng (ví dụ quan hệ theo dõi một chiều trên mạng xã hội).
+    \item \textbf{Hoàn tất triển khai dịch vụ trực tuyến quy mô thực tế:} Đóng gói ứng dụng bằng Docker triển khai trên nền tảng đám mây kết nối cơ sở dữ liệu PostgreSQL độc lập nhằm phục vụ trải nghiệm công khai lâu dài.
+\end{enumerate}
+
+\section{Lời kết}
+\label{sec:loiket}
+
+Đồ án tốt nghiệp đã mang lại cơ hội rèn luyện toàn diện từ nghiên cứu lý thuyết học sâu đồ thị, thiết kế quy trình thực nghiệm khoa học chống rò rỉ dữ liệu đến kỹ thuật xây dựng và tối ưu hóa phần mềm ứng dụng AI hoàn chỉnh. Những kết quả định lượng rõ ràng và hệ thống phần mềm chạy ổn định là nền tảng vững chắc để tiếp tục nghiên cứu sâu hơn về mạng nơ-ron đồ thị và các hệ thống gợi ý thông minh trong thực tiễn.

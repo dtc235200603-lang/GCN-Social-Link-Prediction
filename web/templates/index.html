@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GCN Social Link Prediction — Demo &amp; Research Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="5" cy="12" r="2.5"></circle>
+            <circle cx="19" cy="5" r="2.5"></circle>
+            <circle cx="19" cy="19" r="2.5"></circle>
+            <line x1="7.3" y1="10.9" x2="16.7" y2="6.1"></line>
+            <line x1="7.3" y1="13.1" x2="16.7" y2="17.9"></line>
+            <line x1="19" y1="7.5" x2="19" y2="16.5" stroke-dasharray="2.5 2.5"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">GCN Social Link Prediction</h1>
+          <p class="brand-subtitle">Nghiên cứu cải tiến mô hình mạng tích chập đồ thị (GCN) trong dự đoán liên kết mạng xã hội</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="help-pill" id="btn-open-guide" title="Xem hướng dẫn nhanh cách sử dụng Website">
+          ? Hướng dẫn nhanh
+        </button>
+        <div class="status-pill" id="server-status">
+          <span class="status-dot"></span>
+          <span id="server-status-text">Đang kết nối FastAPI...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="tab-nav" aria-label="Điều hướng chính">
+      <div class="container tab-list" role="tablist">
+        <button class="tab-btn active" data-tab="tab-explore" role="tab" aria-selected="true">
+          1. Khám phá &amp; Dự đoán liên kết
+        </button>
+        <button class="tab-btn" data-tab="tab-upload" role="tab" aria-selected="false">
+          2. Tải mạng xã hội tùy chỉnh
+        </button>
+        <button class="tab-btn" data-tab="tab-reports" role="tab" aria-selected="false">
+          3. Báo cáo &amp; Đánh giá thực nghiệm
+        </button>
+        <button class="tab-btn" data-tab="tab-about" role="tab" aria-selected="false">
+          4. Giới thiệu đề tài &amp; Kiến trúc
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- ============================================================ -->
+    <!-- TAB 1: KHÁM PHÁ ĐỒ THỊ VÀ DỰ ĐOÁN LIÊN KẾT                   -->
+    <!-- ============================================================ -->
+    <section id="tab-explore" class="tab-panel active">
+      <!-- Control Bar -->
+      <div class="card control-card">
+        <div class="control-row">
+          <div class="control-group">
+            <label class="field-label">Bộ dữ liệu đồ thị</label>
+            <div class="segmented" id="dataset-selector">
+              <button class="seg-btn active" data-dataset="cora">
+                Cora <span class="seg-sub">2.708 nút</span>
+              </button>
+              <button class="seg-btn" data-dataset="facebook">
+                SNAP Facebook <span class="seg-sub">4.039 người dùng</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="node-id-input">Chọn nút theo ID</label>
+            <div class="input-inline">
+              <input type="number" id="node-id-input" min="0" value="650" class="text-input input-sm" />
+              <button id="btn-predict-node" class="btn btn-primary">Phân tích</button>
+              <button id="btn-random-node" class="btn btn-secondary" title="Chọn ngẫu nhiên 1 nút có kết nối">Ngẫu nhiên</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="topk-select">Số gợi ý (Top-K)</label>
+            <select id="topk-select" class="text-input input-xs">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="15">Top 15</option>
+              <option value="20">Top 20</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label">Chế độ hiển thị mô hình</label>
+            <div class="segmented" id="model-view-selector">
+              <button class="seg-btn active" data-view="compare">So sánh 2 mô hình</button>
+              <button class="seg-btn" data-view="improved">Improved GCN</button>
+              <button class="seg-btn" data-view="baseline">GCN Baseline</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preset Demo Nodes -->
+        <div class="preset-bar">
+          <span class="preset-title">Nút mẫu tiêu biểu:</span>
+          <div id="preset-buttons" class="preset-list">
+            <span class="muted-text">Đang tải danh sách nút mẫu...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Banner -->
+      <div id="explore-alert" class="alert-banner hidden"></div>
+
+      <!-- Selected Node Summary Strip -->
+      <div class="summary-grid" id="node-summary-strip">
+        <div class="summary-item">
+          <span class="summary-label">Nút đang chọn</span>
+          <strong class="summary-val" id="sum-node-id">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Số kết nối hiện có</span>
+          <strong class="summary-val" id="sum-node-degree">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Thuộc tính / Chủ đề</span>
+          <strong class="summary-val" id="sum-node-meta">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Khớp tập Test ẩn (Imp / Base)</span>
+          <strong class="summary-val" id="sum-hidden-hits">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Thời gian suy luận</span>
+          <strong class="summary-val text-accent" id="sum-infer-ms">—</strong>
+        </div>
+      </div>
+
+      <!-- Cơ chế bên trong Improved GCN (Trọng số đa tầng 0/1/2-hop học từ checkpoint thật) -->
+      <div class="internals-strip" id="model-internals-strip">
+        <span class="internals-label">Trọng số đa tầng đã học (Improved GCN — Khối 2):</span>
+        <span class="badge badge-rank" id="lw-0hop">0-hop: —</span>
+        <span class="badge badge-base" id="lw-1hop">1-hop: —</span>
+        <span class="badge badge-imp" id="lw-2hop">2-hop: —</span>
+        <span class="internals-hint">Cân bằng thuộc tính gốc &amp; lân cận đa bậc giúp chống over-smoothing.</span>
+      </div>
+
+      <!-- Main 2-Column Workspace -->
+      <div class="workspace-grid">
+        <!-- Left Column: Cytoscape Graph -->
+        <div class="card graph-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Trực quan hóa cấu trúc đồ thị lân cận</h2>
+              <p class="card-desc" id="graph-subtitle">Phóng to/thu nhỏ, kéo thả hoặc bấm vào nút bất kỳ để khám phá</p>
+            </div>
+            <div class="graph-tools">
+              <select id="explore-layout-select" class="icon-btn" title="Chọn kiểu sắp xếp đồ thị">
+                <option value="concentric" selected>Vòng đồng tâm</option>
+                <option value="columns">3 cột gọn gàng</option>
+                <option value="cose">Tự bung (Force)</option>
+              </select>
+              <button class="icon-btn" id="btn-zoom-in" title="Phóng to">+</button>
+              <button class="icon-btn" id="btn-zoom-out" title="Thu nhỏ">−</button>
+              <button class="icon-btn" id="btn-fit" title="Căn giữa khung hình">Fit</button>
+              <button class="icon-btn" id="btn-reset-hl" title="Bỏ làm sáng">Mặc định</button>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="legend-bar">
+            <span class="legend-item"><i class="dot dot-selected"></i>Nút đang chọn</span>
+            <span class="legend-item"><i class="dot dot-neighbor"></i>Bạn hiện tại</span>
+            <span class="legend-item"><i class="dot dot-mutual"></i>Bạn chung cầu nối</span>
+            <span class="legend-item"><i class="dot dot-recommended"></i>Gợi ý tiềm năng (nét đứt)</span>
+          </div>
+
+          <!-- Cytoscape Canvas -->
+          <div class="cy-wrapper">
+            <div id="cy-container"></div>
+            <div id="graph-loading" class="loading-overlay hidden">
+              <div class="spinner"></div>
+              <span id="graph-loading-text">Đang nạp mô hình và tính dự đoán...</span>
+            </div>
+          </div>
+
+          <!-- Node Inspector Footer -->
+          <div class="graph-footer">
+            <div id="clicked-node-info" class="clicked-info">
+              Bấm vào một nút trên đồ thị để xem chi tiết hoặc chuyển sang khám phá nút đó.
+            </div>
+            <p class="note-line" id="subgraph-note"></p>
+            <p class="note-line note-subtle" id="observation-note"></p>
+          </div>
+        </div>
+
+        <!-- Right Column: Top-K Recommendations & Comparison -->
+        <div class="right-column">
+          <div class="card rec-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Danh sách Top-K liên kết tiềm năng</h2>
+                <p class="card-desc">Bấm vào một gợi ý để làm sáng các nút bạn chung cầu nối trên đồ thị</p>
+              </div>
+              <button type="button" class="icon-btn btn-export" id="btn-export-explore-csv" title="Xuất bảng gợi ý hiện tại ra file CSV">
+                ⬇ Xuất CSV
+              </button>
+            </div>
+
+            <!-- Comparison Badges -->
+            <div class="compare-strip" id="compare-strip">
+              <span class="badge badge-both">Cùng đề xuất: <strong id="cmp-both">0</strong></span>
+              <span class="badge badge-imp">Chỉ Improved GCN: <strong id="cmp-only-imp">0</strong></span>
+              <span class="badge badge-base">Chỉ GCN Baseline: <strong id="cmp-only-base">0</strong></span>
+            </div>
+
+            <!-- Recommendation List -->
+            <div id="recommendations-list" class="rec-list">
+              <div class="empty-state">Đang tải kết quả dự đoán...</div>
+            </div>
+
+            <div class="explain-footnote">
+              <strong>Lưu ý khoa học:</strong> Số bạn chung (CN), Adamic-Adar và độ tương đồng thuộc tính (Cosine) là các thông tin cấu trúc/thuộc tính hỗ trợ giải thích trực quan, không phải nguyên nhân duy nhất quyết định đầu ra của mô hình học sâu đồ thị.
+            </div>
+          </div>
+
+          <!-- Pair Checker Card (Mục 7.E) -->
+          <div class="card pair-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Kiểm tra một cặp nút bất kỳ (u, v)</h2>
+                <p class="card-desc">Đối chiếu xác suất giữa GCN Baseline và Improved GCN cho 2 nút cụ thể</p>
+              </div>
+            </div>
+            <form id="pair-form" class="pair-form">
+              <div class="pair-inputs">
+                <div class="control-group">
+                  <label class="field-label" for="pair-u">Nút nguồn (u)</label>
+                  <input type="number" id="pair-u" min="0" value="650" class="text-input" required />
+                </div>
+                <div class="control-group">
+                  <label class="field-label" for="pair-v">Nút đích (v)</label>
+                  <input type="number" id="pair-v" min="0" value="10" class="text-input" required />
+                </div>
+                <button type="submit" class="btn btn-primary pair-submit">Kiểm tra cặp</button>
+              </div>
+            </form>
+            <div id="pair-error" class="alert-banner alert-compact hidden"></div>
+            <div id="pair-result" class="pair-result hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lịch sử dự đoán lưu trong CSDL (SQLite local / PostgreSQL Clever Cloud) -->
+      <div class="card history-card" id="history-panel">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Lịch sử dự đoán gần đây</h2>
+            <p class="card-desc">Tự động lưu lại các lượt suy luận và huấn luyện thật vào cơ sở dữ liệu — bấm <strong>Mở lại</strong> để kiểm chứng nhanh</p>
+          </div>
+          <div class="graph-tools">
+            <span class="badge badge-both" id="history-storage-badge">CSDL: Đang kiểm tra...</span>
+            <button type="button" class="icon-btn" id="btn-refresh-history" title="Tải lại lịch sử từ CSDL">Làm mới</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table history-table" id="table-history">
+            <thead>
+              <tr>
+                <th>Thời gian (UTC)</th>
+                <th>Loại tác vụ</th>
+                <th>Bộ dữ liệu</th>
+                <th>Truy vấn</th>
+                <th>Kết quả nổi bật</th>
+                <th>Thời gian xử lý</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="7" class="empty-state">Đang tải lịch sử dự đoán...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: TẢI LÊN MẠNG XÃ HỘI TÙY CHỈNH (.CSV / .TXT)          -->
+    <!-- ============================================================ -->
+    <section id="tab-upload" class="tab-panel">
+      <!-- Upload Card -->
+      <div class="card section-gap">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Tải lên dữ liệu mạng xã hội tùy chỉnh (.CSV / .TXT)</h2>
+            <p class="card-desc">
+              Hỗ trợ danh sách cạnh hai cột <code>source,target</code> (tối đa 2 MB, 1.000 nút, 15.000 cạnh). Tự động kiểm tra định dạng, lọc dữ liệu rỗng, self-loop và cạnh trùng.
+            </p>
+          </div>
+          <div class="input-inline">
+            <a href="/static/karate_club_1977.csv" download class="btn btn-secondary" style="display:inline-flex;align-items:center;text-decoration:none;">
+              Tải file thật (Karate Club 1977)
+            </a>
+            <button id="btn-load-sample-graph" class="btn btn-primary">
+              Chạy thử mạng thật (Karate Club — 34 thành viên)
+            </button>
+          </div>
+        </div>
+
+        <div id="upload-dropzone" class="dropzone">
+          <input type="file" id="custom-file-input" accept=".csv,.txt" class="hidden" />
+          <div class="dropzone-content">
+            <strong>Kéo thả file .CSV / .TXT vào đây hoặc bấm để chọn từ máy tính</strong>
+            <span class="muted-text">Ví dụ định dạng: <code>source,target</code> ở dòng đầu, tiếp theo các cặp <code>Member_00,Member_01</code> hoặc <code>1,2</code> • File mẫu mặc định là bộ dữ liệu thật <strong>Zachary's Karate Club (1977)</strong></span>
+          </div>
+          <button type="button" id="btn-choose-file" class="btn btn-secondary">Chọn file từ máy</button>
+        </div>
+
+        <div id="upload-error" class="alert-banner alert-compact hidden"></div>
+      </div>
+
+      <!-- Custom Graph Analysis Workspace (Hiện sau khi tải file thành công) -->
+      <div id="custom-workspace" class="hidden">
+        <!-- Compatibility & Cleaning Report -->
+        <div class="card info-card section-gap">
+          <div class="custom-top-bar">
+            <div>
+              <strong id="custom-filename-label">Mạng tùy chỉnh</strong>
+              <p class="note-line" id="custom-cleaning-summary"></p>
+            </div>
+            <div class="input-inline">
+              <button id="btn-train-custom-gcn" class="btn btn-crimson">
+                Huấn luyện đối chứng GCN Baseline vs Improved GCN (Chế độ 2)
+              </button>
+            </div>
+          </div>
+          <div class="compat-box" id="custom-compat-note"></div>
+          <div id="custom-train-result" class="train-result-box hidden"></div>
+        </div>
+
+        <!-- Custom Graph Stats Strip -->
+        <div class="summary-grid" id="custom-stats-strip">
+          <div class="summary-item"><span class="summary-label">Tổng số nút</span><strong class="summary-val" id="cs-nodes">—</strong></div>
+          <div class="summary-item"><span class="summary-label">Tổng số cạnh duy nhất</span><strong class="summary-val" id="cs-edges">—</strong></div>
+          <div class="summary-item"><span class="summary-label">Bậc trung bình (Min/Max)</span><strong class="summary-val" id="cs-deg">—</strong></div>
+          <div class="summary-item"><span class="summary-label">Mật độ / Hệ số phân cụm</span><strong class="summary-val" id="cs-dens">—</strong></div>
+          <div class="summary-item"><span class="summary-label">Thành phần liên thông</span><strong class="summary-val" id="cs-cc">—</strong></div>
+        </div>
+
+        <!-- Custom 2-Column Workspace -->
+        <div class="workspace-grid">
+          <div class="card graph-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Trực quan hóa mạng tùy chỉnh</h2>
+                <p class="card-desc">Bấm vào bất kỳ nút nào trên đồ thị để xem liên kết hiện có và gợi ý kết nối mới</p>
+              </div>
+              <div class="graph-tools">
+                <select id="custom-layout-select" class="icon-btn" title="Chọn kiểu sắp xếp đồ thị">
+                  <option value="concentric" selected>Vòng đồng tâm</option>
+                  <option value="columns">3 cột gọn gàng</option>
+                  <option value="cose">Tự bung (Force)</option>
+                </select>
+                <button class="icon-btn" id="btn-custom-fit">Fit</button>
+                <button class="icon-btn" id="btn-custom-reset-hl">Mặc định</button>
+              </div>
+            </div>
+            <div class="legend-bar">
+              <span class="legend-item"><i class="dot dot-selected"></i>Nút đang chọn</span>
+              <span class="legend-item"><i class="dot dot-neighbor"></i>Bạn hiện tại</span>
+              <span class="legend-item"><i class="dot dot-mutual"></i>Bạn chung cầu nối</span>
+              <span class="legend-item"><i class="dot dot-recommended"></i>Gợi ý tiềm năng</span>
+            </div>
+            <div class="cy-wrapper">
+              <div id="cy-custom-container"></div>
+              <div id="custom-loading" class="loading-overlay hidden">
+                <div class="spinner"></div>
+                <span id="custom-loading-text">Đang xử lý đồ thị...</span>
+              </div>
+            </div>
+            <div class="graph-footer">
+              <div id="custom-clicked-info" class="clicked-info">
+                Chọn nút ở cột bên phải hoặc bấm trực tiếp trên đồ thị.
+              </div>
+              <p class="note-line" id="custom-subgraph-note"></p>
+            </div>
+          </div>
+
+          <div class="card rec-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Dự đoán liên kết cho nút</h2>
+                <p class="card-desc" id="custom-mode-label">Chế độ hiện tại: Xếp hạng Heuristic (Adamic-Adar / CN / Jaccard)</p>
+              </div>
+              <button type="button" class="icon-btn btn-export" id="btn-export-custom-csv" title="Xuất danh sách gợi ý mạng tùy chỉnh ra file CSV">
+                ⬇ Xuất CSV
+              </button>
+            </div>
+
+            <div class="input-inline section-gap-sm">
+              <select id="custom-node-select" class="text-input" style="flex:1;"></select>
+              <select id="custom-topk-select" class="text-input input-xs">
+                <option value="5">Top 5</option>
+                <option value="10" selected>Top 10</option>
+                <option value="15">Top 15</option>
+              </select>
+              <button id="btn-custom-predict" class="btn btn-primary">Dự đoán</button>
+            </div>
+
+            <div id="custom-rec-list" class="rec-list">
+              <div class="empty-state">Đang tính toán gợi ý...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: BÁO CÁO & ĐÁNH GIÁ THỰC NGHIỆM                       -->
+    <!-- ============================================================ -->
+    <section id="tab-reports" class="tab-panel">
+      <!-- 4 Thẻ KPI Tổng Hợp (Đọc trực tiếp từ kết quả CSV thật) -->
+      <div class="kpi-grid" id="report-kpi-grid">
+        <div class="kpi-card kpi-crimson">
+          <span class="kpi-label">Cora — Improved GCN (Test)</span>
+          <strong class="kpi-value" id="kpi-cora-auc">—</strong>
+          <span class="kpi-sub" id="kpi-cora-sub">Đang nạp từ full_comparison_cora.csv...</span>
+        </div>
+        <div class="kpi-card kpi-blue">
+          <span class="kpi-label">SNAP Facebook — Improved GCN (Test)</span>
+          <strong class="kpi-value" id="kpi-fb-auc">—</strong>
+          <span class="kpi-sub" id="kpi-fb-sub">Đang nạp từ full_comparison_facebook.csv...</span>
+        </div>
+        <div class="kpi-card kpi-emerald">
+          <span class="kpi-label">Giảm dự đoán dương tính giả (FP)</span>
+          <strong class="kpi-value">-78.0% / -89.5%</strong>
+          <span class="kpi-sub">Cora: 522 → 115 • Facebook: 4.591 → 484</span>
+        </div>
+        <div class="kpi-card kpi-amber">
+          <span class="kpi-label">Ablation Study (Cora)</span>
+          <strong class="kpi-value" id="kpi-ablation-val">—</strong>
+          <span class="kpi-sub" id="kpi-ablation-sub">Đang nạp từ ablation_study_cora.csv...</span>
+        </div>
+      </div>
+
+      <!-- Chọn bộ dữ liệu cho biểu đồ & bảng chính -->
+      <div class="card section-gap">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">So sánh 7 phương pháp trên tập Test độc lập</h2>
+            <p class="card-desc">Dữ liệu đọc trực tiếp từ file kết quả thực nghiệm trong <code>results/tables/</code> (nhất quán 100% với báo cáo)</p>
+          </div>
+          <div class="segmented" id="report-dataset-selector">
+            <button class="seg-btn active" data-report-ds="cora">Cora (2.708 nút)</button>
+            <button class="seg-btn" data-report-ds="facebook">SNAP ego-Facebook (4.039 nút)</button>
+          </div>
+        </div>
+
+        <!-- 2 Biểu đồ tương tác Chart.js -->
+        <div class="charts-grid">
+          <div class="chart-box">
+            <h3 class="chart-title" id="chart-auc-title">So sánh AUC-ROC &amp; Average Precision (AP)</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-auc-ap"></canvas>
+            </div>
+          </div>
+          <div class="chart-box">
+            <h3 class="chart-title" id="chart-gnn-title">So sánh 4 chỉ số phân loại — Nhóm GNN (ngưỡng 0.5)</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-gnn-metrics"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bảng so sánh 7 phương pháp -->
+        <div class="table-wrap">
+          <table class="data-table" id="table-main-comparison">
+            <thead>
+              <tr>
+                <th>Phương pháp</th>
+                <th>Nhóm</th>
+                <th>Tham số</th>
+                <th>AUC-ROC</th>
+                <th>AP</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-score</th>
+                <th>P@100</th>
+                <th>P@500</th>
+                <th>R@500</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="12" class="muted-text">Đang tải bảng kết quả...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bảng Ablation Study & Phân tích theo nhóm bậc nút -->
+      <div class="two-col-reports section-gap">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Ablation Study — Loại bỏ từng thành phần (Cora)</h2>
+              <p class="card-desc">Đo đóng góp thực tế của từng khối cải tiến (seed=42, cùng bộ chia cố định)</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="table-ablation">
+              <thead>
+                <tr>
+                  <th>Biến thể</th>
+                  <th>Tham số</th>
+                  <th>Test AUC</th>
+                  <th>Δ AUC</th>
+                  <th>Test AP</th>
+                  <th>Test F1</th>
+                  <th>Δ F1</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Phân tích theo nhóm bậc nút (PI 3.1 — Cora)</h2>
+              <p class="card-desc">So sánh nhóm nút ít liên kết (cold-start) với nút nhiều liên kết</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="table-degree-group">
+              <thead>
+                <tr>
+                  <th>Nhóm bậc nút</th>
+                  <th>Số cặp (Pos/Neg)</th>
+                  <th>Adamic-Adar (AUC)</th>
+                  <th>GCN Baseline (AUC / F1)</th>
+                  <th>GAT (AUC / F1)</th>
+                  <th>Improved GCN (AUC / F1)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="tradeoff-box" id="error-analysis-box">
+            <strong>Phân tích đánh đổi &amp; Hạn chế khách quan (Error Analysis):</strong>
+            <ul>
+              <li><strong>Ưu thế vượt trội ở nút thưa &amp; lọc nhiễu:</strong> Ở nhóm nút ít kết nối (<code>avg &le; 2.5</code>, chiếm 42.5% Cora), Improved GCN đạt <code>AUC 0.8949 / F1 0.7638</code> so với GCN Baseline (<code>0.8277 / 0.6547</code>), đồng thời giảm <strong>78.0%</strong> FP trên Cora và <strong>89.5%</strong> FP trên SNAP Facebook.</li>
+              <li><strong>Đánh đổi Precision – Recall:</strong> Trên Cora, Precision tăng mạnh từ <code>0.6564 &rarr; 0.8793</code> đi kèm Recall giảm nhẹ có kiểm soát (<code>0.9450 &rarr; 0.7943</code>), giúp danh sách Top-K gợi ý sạch và chính xác hơn thay vì gợi ý tràn lan.</li>
+              <li><strong>Trường hợp mô hình khác nhỉnh hơn:</strong> Trên nhóm nút bậc cao (<code>avg &gt; 5.0</code> của Cora), cơ chế Attention đa đầu của GAT nhỉnh hơn nhẹ (<code>AUC 0.9214 / F1 0.9233</code> so với <code>0.9123 / 0.8969</code> của Improved GCN) do có nhiều hàng xóm để phân bổ chú ý.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kiểm chứng ổn định đa seed (5 seeds Mean ± Std) -->
+      <div class="card section-gap">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Kiểm chứng độ ổn định thống kê qua 5 seeds ngẫu nhiên (42–46 — Cora)</h2>
+            <p class="card-desc">Đọc trực tiếp từ <code>results/tables/multi_seed_cora.csv</code> — xác nhận Improved GCN vượt trội ổn định, không phụ thuộc ngẫu nhiên 1 seed</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="table-multi-seed">
+            <thead>
+              <tr>
+                <th>Mô hình</th>
+                <th>Số seed (danh sách)</th>
+                <th>Test AUC-ROC (Mean ± Std)</th>
+                <th>Test AP (Mean ± Std)</th>
+                <th>Accuracy (Mean ± Std)</th>
+                <th>Precision (Mean ± Std)</th>
+                <th>Recall (Mean ± Std)</th>
+                <th>Test F1 (Mean ± Std)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Thư viện 11 biểu đồ 300 DPI -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Thư viện biểu đồ thực nghiệm chuẩn báo cáo (300 DPI)</h2>
+            <p class="card-desc">Bấm vào từng biểu đồ để phóng to toàn màn hình khi thuyết trình trước hội đồng</p>
+          </div>
+          <div class="segmented" id="figure-filter-selector">
+            <button class="seg-btn active" data-fig-filter="all">Tất cả (11)</button>
+            <button class="seg-btn" data-fig-filter="Cora">Cora (7)</button>
+            <button class="seg-btn" data-fig-filter="SNAP Facebook">SNAP Facebook (2)</button>
+            <button class="seg-btn" data-fig-filter="Tổng hợp">Tổng hợp (2)</button>
+          </div>
+        </div>
+        <div id="figures-gallery" class="figures-grid">
+          <div class="empty-state">Đang tải danh sách biểu đồ...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 4: GIỚI THIỆU ĐỀ TÀI, DATASET & KIẾN TRÚC IMPROVED GCN  -->
+    <!-- ============================================================ -->
+    <section id="tab-about" class="tab-panel">
+      <!-- Banner thông tin đề tài -->
+      <div class="card about-hero section-gap">
+        <div class="about-badge">ĐỒ ÁN / KHÓA LUẬN TỐT NGHIỆP • KHOA CÔNG NGHỆ THÔNG TIN (ICTU)</div>
+        <h2 class="about-title">Nghiên cứu cải tiến mô hình mạng tích chập đồ thị (GCN) trong dự đoán liên kết mạng xã hội</h2>
+        <div class="about-meta-grid">
+          <div class="about-meta-item">
+            <span>Sinh viên thực hiện</span>
+            <strong>Bùi Duy Quang — DTC235200603 (CNTT K22L)</strong>
+          </div>
+          <div class="about-meta-item">
+            <span>Giảng viên hướng dẫn</span>
+            <strong>ThS. Nguyễn Thị Tuyển (Bộ môn Khoa học máy tính)</strong>
+          </div>
+          <div class="about-meta-item">
+            <span>Thời gian thực hiện</span>
+            <strong>10 tuần (12/11/2026 – 21/01/2027)</strong>
+          </div>
+          <div class="about-meta-item">
+            <span>Công nghệ cốt lõi</span>
+            <strong>PyTorch • PyTorch Geometric • FastAPI • Cytoscape.js</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bài toán & Mục tiêu -->
+      <div class="two-col-reports section-gap">
+        <div class="card">
+          <h3 class="card-title">1. Bài toán Dự đoán liên kết (Link Prediction)</h3>
+          <p class="about-p">
+            Cho đồ thị mạng xã hội <strong>G = (V, E<sub>obs</sub>, X)</strong> gồm tập đỉnh <em>V</em> (người dùng/thực thể),
+            tập cạnh quan sát <em>E<sub>obs</sub></em> (các mối quan hệ hiện có) và ma trận đặc trưng thuộc tính nút <em>X</em>.
+            Mục tiêu là ước lượng xác suất hình thành liên kết <strong>ŷ(u, v) ∈ [0, 1]</strong> giữa các cặp nút chưa kết nối
+            và xếp hạng danh sách <strong>Top-K</strong> kết nối tiềm năng có độ tin cậy cao nhất.
+          </p>
+          <ul class="about-list">
+            <li><strong>Lý do chọn đề tài:</strong> Các phương pháp heuristic (CN, AA, Jaccard) thất bại khi 2 nút chưa có hàng xóm chung trên đồ thị thưa; còn GCN gốc gặp hạn chế về trọng số cạnh cố định, làm mịn quá mức (over-smoothing) và bộ giải mã Dot Product thiên lệch dương.</li>
+            <li><strong>Mục tiêu nghiên cứu:</strong> Thiết kế mô hình GCN cải tiến có cơ sở lý thuyết rõ ràng, vượt trội so với 3 phương pháp heuristic và 3 GNN cơ sở (GCN gốc, GraphSAGE, GAT), đồng thời đóng gói thành ứng dụng web minh họa trực quan.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">2. Quy trình thực nghiệm chống Data Leakage</h3>
+          <ul class="about-list">
+            <li><strong>Phân chia cạnh chuẩn:</strong> Sử dụng <code>RandomLinkSplit</code> (70% Train / 10% Validation / 20% Test, đồ thị vô hướng, tỷ lệ mẫu âm/dương cân bằng 1:1, cố định <code>seed=42</code> và khóa cứng file <code>.pt</code>).</li>
+            <li><strong>Kiểm tra chống rò rỉ dữ liệu:</strong> Xác minh giao giữa các tập cạnh dương Train/Val/Test bằng 0 và không có cạnh dương Val/Test nào nằm trong <code>edge_index</code> đầu vào.</li>
+            <li><strong>Huấn luyện &amp; Đánh giá:</strong> Dùng <code>BCEWithLogitsLoss</code>, tối ưu Adam + Early Stopping theo <code>Val AUC</code> (patience = 20), đánh giá độc lập trên Test bằng AUC-ROC, AP, Precision@K, Recall@K, F1-score và Ablation Study.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Sơ đồ kiến trúc GCN Baseline vs Improved GCN -->
+      <div class="card section-gap">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">3. So sánh kiến trúc: GCN Baseline vs Improved GCN (Đề xuất)</h2>
+            <p class="card-desc">Giữ nguyên lõi tích chập đồ thị <code>GCNConv</code> và cải tiến 3 khối mô-đun có thể kiểm chứng độc lập bằng Ablation Study</p>
+          </div>
+        </div>
+
+        <div class="arch-compare">
+          <div class="arch-panel arch-baseline">
+            <div class="arch-header">
+              <strong>GCN Baseline (Cơ sở)</strong>
+              <span class="badge badge-base">95.936 tham số (Cora)</span>
+            </div>
+            <div class="arch-flow">
+              <div class="flow-step">Đặc trưng nút <strong>X</strong> (1433 / 1406 chiều)</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step"><strong>GCNConv 1</strong> (in → 64) + ReLU + Dropout(0.3)<br /><small>Trọng số cạnh cố định theo bậc nút</small></div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step"><strong>GCNConv 2</strong> (64 → 64)<br /><small>Chỉ sử dụng đầu ra tầng cuối (dễ over-smoothing)</small></div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step"><strong>Dot Product Decoder:</strong> z<sub>u</sub> · z<sub>v</sub><br /><small>Tuyến tính đơn giản → nhiều dự đoán dương tính giả (FP)</small></div>
+            </div>
+          </div>
+
+          <div class="arch-panel arch-improved">
+            <div class="arch-header">
+              <strong>Improved GCN (Đề xuất 3 khối)</strong>
+              <span class="badge badge-imp">117.382 tham số (Cora)</span>
+            </div>
+            <div class="arch-flow">
+              <div class="flow-step">Chiếu đầu vào <code>Linear → ReLU → LayerNorm</code> tạo biểu diễn 0-hop <strong>h<sup>(0)</sup></strong> (64 chiều)</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step flow-highlight">
+                <strong>Khối 1 — Trọng số cạnh thích nghi đối xứng (Adaptive Edge Weight):</strong><br />
+                Học w<sub>uv</sub> ∈ (0.5, 1.5) từ [h<sub>u</sub> ⊙ h<sub>v</sub>, |h<sub>u</sub> − h<sub>v</sub>|] cho 2 lớp <code>GCNConv(64→64, edge_weight=w)</code>
+              </div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step flow-highlight">
+                <strong>Khối 2 — Tổng hợp biểu diễn đa tầng (Multi-Layer Aggregation):</strong><br />
+                Trộn học được z = α<sub>0</sub>h<sup>(0)</sup> + α<sub>1</sub>h<sup>(1)</sup> + α<sub>2</sub>h<sup>(2)</sup> (0/1/2-hop + LayerNorm), chống over-smoothing
+              </div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-step flow-highlight">
+                <strong>Khối 3 — Bộ giải mã phi tuyến Hadamard-MLP + Cấu trúc cục bộ:</strong><br />
+                MLP trên [z<sub>u</sub> ⊙ z<sub>v</sub>, |z<sub>u</sub> − z<sub>v</sub>|, log(1+CN), log(1+AA)] → giảm 78–89.5% FP
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng đối chiếu 2 bộ dữ liệu & Hướng phát triển -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">4. Hai bộ dữ liệu thực nghiệm &amp; Hướng phát triển</h2>
+            <p class="card-desc">Kiểm chứng trên cả mạng trích dẫn thưa (Cora) lẫn mạng xã hội người dùng thực tế dày (SNAP ego-Facebook)</p>
+          </div>
+        </div>
+        <div class="table-wrap section-gap-sm">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Đặc trưng cấu trúc</th>
+                <th>Cora (Mạng trích dẫn học thuật)</th>
+                <th>SNAP ego-Facebook (Mạng xã hội thực tế)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Số nút (V)</td><td>2.708 bài báo</td><td>4.039 người dùng</td></tr>
+              <tr><td>Số cạnh vô hướng duy nhất (E)</td><td>5.278 cạnh</td><td>88.234 quan hệ bạn bè</td></tr>
+              <tr><td>Số chiều đặc trưng nút (X)</td><td>1.433 từ vựng</td><td>1.406 thuộc tính hồ sơ ẩn danh (4.031/4.039 nút có dữ liệu)</td></tr>
+              <tr><td>Bậc trung bình / Bậc tối đa</td><td>3.8981 / 168</td><td>43.6910 / 1.045</td></tr>
+              <tr><td>Mật độ đồ thị (Density)</td><td>0.00144 (rất thưa)</td><td>0.01082 (dày hơn ~7.5 lần)</td></tr>
+              <tr><td>Thành phần liên thông / Hệ số phân cụm</td><td>78 TPLT / 0.24067</td><td>1 TPLT (100% liên thông) / 0.60555</td></tr>
+              <tr><td>Số cặp kiểm thử Test (Pos / Neg)</td><td>2.110 (1.055 / 1.055)</td><td>35.292 (17.646 / 17.646)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="about-p">
+          <strong>Hướng phát triển tiếp theo:</strong> Mở rộng thực nghiệm sang đồ thị quy mô rất lớn (như OGB-Collab) kết hợp kỹ thuật lấy mẫu mini-batch (NeighborLoader), hỗ trợ đồ thị động theo thời gian (Temporal Link Prediction) và tối ưu hóa kiến trúc đám mây tách biệt máy chủ suy luận web với cơ sở dữ liệu lưu trữ độc lập.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- LIGHTBOX MODAL PHÓNG TO BIỂU ĐỒ -->
+  <div id="lightbox-modal" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Phóng to biểu đồ">
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close" id="lightbox-close" title="Đóng (Esc)">×</button>
+      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-caption">
+        <strong id="lightbox-title"></strong>
+        <p id="lightbox-desc"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK GUIDE MODAL (HƯỚNG DẪN NHANH CHO NGƯỜI MỚI DÙNG) -->
+  <div id="guide-modal" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Hướng dẫn nhanh">
+    <div class="lightbox-backdrop" id="guide-backdrop"></div>
+    <div class="lightbox-content guide-box">
+      <button class="lightbox-close" id="guide-close" title="Đóng (Esc)">×</button>
+      <h2 class="guide-title">Hướng dẫn nhanh cách sử dụng Website</h2>
+      <div class="guide-list">
+        <div class="guide-item">
+          <strong>1. Hệ thống này làm gì?</strong>
+          <p>Mô phỏng tính năng <em>"Gợi ý kết bạn / liên kết tiềm năng"</em> trên mạng xã hội bằng mô hình AI <strong>Improved GCN</strong> và đối chiếu trực tiếp với <strong>GCN Baseline</strong>.</p>
+        </div>
+        <div class="guide-item">
+          <strong>2. Ý nghĩa 4 màu sắc trên đồ thị:</strong>
+          <p>
+            <span class="badge badge-base">Xanh dương</span> Nút đang chọn &nbsp;•&nbsp;
+            <span class="badge badge-rank">Xám</span> Bạn bè hiện tại &nbsp;•&nbsp;
+            <span class="badge" style="background:#fef3c7;color:#92400e;">Vàng cam</span> Bạn chung cầu nối &nbsp;•&nbsp;
+            <span class="badge badge-imp">Đỏ (nét đứt)</span> Top-K gợi ý tiềm năng.
+            <br /><em>Mẹo:</em> Bấm vào một thẻ gợi ý ở cột phải để làm sáng đúng các bạn chung cầu nối, hoặc đổi bố cục sang <strong>3 cột gọn gàng</strong> để nhìn thoáng nhất.
+          </p>
+        </div>
+        <div class="guide-item">
+          <strong>3. Nhãn <span class="badge badge-hit">✓ Khớp tập Test ẩn</span> nghĩa là gì?</strong>
+          <p>Khi đánh giá, 20% liên kết thật bị giấu khỏi đầu vào của AI. Nếu AI tự dự đoán ra đúng liên kết nằm trong 20% bị giấu đó, hệ thống gắn nhãn này để kiểm chứng trực quan.</p>
+        </div>
+        <div class="guide-item">
+          <strong>4. Tác dụng của 4 Tab:</strong>
+          <p><strong>Tab 1:</strong> Trải nghiệm gợi ý thật trên Cora &amp; SNAP Facebook • <strong>Tab 2:</strong> Tải file <code>.csv/.txt</code> mạng xã hội khác từ bên ngoài &amp; huấn luyện nhanh Improved GCN • <strong>Tab 3:</strong> Bảng điểm, Ablation Study, 5-seed &amp; 11 biểu đồ 300 DPI • <strong>Tab 4:</strong> Tổng quan &amp; sơ đồ kiến trúc 3 khối.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>
+
