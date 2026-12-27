@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import gc
 import io
 import math
 import random
@@ -824,5 +825,6 @@ class CustomGraphService:
         session.trained_baseline_model = base_model
         session.trained_z_baseline = z_base_full
         session.trained_baseline_metrics = baseline_metrics
+        gc.collect()
         return {"graph_id": graph_id, "metrics": metrics, "baseline_metrics": baseline_metrics}
 

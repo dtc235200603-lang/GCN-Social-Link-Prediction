@@ -10,9 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_ENV=production \
     HOST=0.0.0.0 \
-    PORT=7860 \
+    PORT=8000 \
     LOW_MEMORY_MODE=1 \
-    MAX_CACHED_DATASETS=2 \
+    MAX_CACHED_DATASETS=1 \
     ENABLE_MODE2_TRAINING=1
 
 # Tạo người dùng non-root chuẩn bảo mật Hugging Face Spaces (uid 1000)
@@ -35,6 +35,7 @@ COPY --chown=user:user results/figures/ ./results/figures/
 
 USER user
 
-EXPOSE 7860
+EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn web.app:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "uvicorn web.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+
